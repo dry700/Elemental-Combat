@@ -30,13 +30,14 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.18, 1)
 theme_override_font_sizes/font_size = 32
 text = "Elemental Combat"
 horizontal_alignment = 1
 
 [node name="HistoryLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_colors/font_color = Color(1, 0.84, 0.18, 1)
 text = "No runs yet"
 horizontal_alignment = 1
 
@@ -48,12 +49,18 @@ layout_mode = 2
 custom_minimum_size = Vector2(200, 40)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.84, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.9, 0.45, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.74, 0.12, 1)
 text = "New Run"
 
 [node name="AbandonButton" type="Button" parent="MarginContainer/VBoxContainer"]
 custom_minimum_size = Vector2(200, 40)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.84, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.9, 0.45, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.74, 0.12, 1)
 text = "Abandon Run"
 
 [node name="AbandonConfirmDialog" type="ConfirmationDialog" parent="."]
