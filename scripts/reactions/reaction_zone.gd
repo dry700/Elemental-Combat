@@ -21,6 +21,9 @@ extends Node2D
 @export var radius: float = 45.0
 @export var tick_interval: float = 1.0
 @export var lifetime: float = 8.0  ## A.7: "~6-10s" — 8s is the middle of that range.
+@export var tags_overgrowth_link: bool = false
+@export var armor_shred_amount: float = 0.0
+@export var armor_shred_floor_ratio: float = 0.5
 
 ## Hard cap on how many Zones can exist AT ONCE, across every element and
 ## every reaction that spawns one (Cinder Bloom, Ore Surge) — a global
@@ -88,6 +91,17 @@ func _apply_tick() -> void:
 			# tick (Zone)" row in A.3's own Charge Application Source
 			# table, which explicitly does not stack.
 			combatant.status.apply(element, charge)
+			if not _is_enemy(combatant):
+				continue
+			if tags_overgrowth_link:
+				combatant.add_to_group(ElementalCombatant.OVERGROWTH_GROUP)
+			if armor_shred_amount > 0.0:
+				combatant.shred_armor_to_floor(armor_shred_amount, armor_shred_floor_ratio)
+
+
+func _is_enemy(combatant: ElementalCombatant) -> bool:
+	var combatant_owner := combatant.get_parent()
+	return combatant_owner != null and combatant_owner.is_in_group("enemies")
 
 
 func _draw() -> void:

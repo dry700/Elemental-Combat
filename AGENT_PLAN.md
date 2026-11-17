@@ -17,7 +17,21 @@ This is the working checklist for the project. It remains intentionally lightwei
 
 ## Phase order
 
-P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P11 → P12 → P13 (Perfect Hit) → P14 (Skill system) → Shop & Skills Expansion (docs/plan-shop-and-skills.md) → P15 (Boss Overhaul: Thổ Ngưu, plan-boss.md)
+P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P11 → P12 → P13 (Perfect Hit) → P14 (Skill system) → Shop & Skills Expansion (docs/plan-shop-and-skills.md) → P15 (Boss Overhaul: Thổ Ngưu, plan-boss.md) → P16 (Skills Rework, plan-skills.md)
+
+## Skills Rework (plan-skills.md)
+
+### Status
+- [x] Design is drafted and tracked in `plan-skills.md`.
+- [x] Step 1: `SkillData` fields (`is_passive`, passive effect fields); `_try_cast_skill()` skips passives.
+- [x] Step 2: Passive slot on `Player` (`passive_skill`, separate swap function `swap_passive_skill`, duplicate prevention across all 3 slots, save/restore persistence).
+- [x] Step 3: HUD passive slot (no key label or cooldown overlay), single-card pickup replace path, playtest panel entry.
+- [x] Step 4: Passive effects — Barkskin (+5 armor via mitigation term, avoiding save mutation) and Throwing Blades (0.5 armor shred on weapon hit down to 50% base armor floor; melee and arrow hits; skill projectiles excluded).
+- [x] Step 5: Flame Dash ram (body-sized dash hitbox, first-hit stop, 14 damage, 300 forward knockback, Hỏa reaction, early-exit cleanup, Dodge Perfect Hit window).
+- [x] Step 6: Zone gimmicks (Overgrowth Snare tags enemies for the existing Wildfire link chain; Shard Field shreds 0.5 armor per tick down to 50% of base armor).
+- [x] Step 7: Tests and automated suite verification across all skill changes (450 tests, 2,752 assertions, 0 failures; manual balance playtest remains).
+- [x] Step 8a: Add the optional passive column to Loadout Select; passives stay separate from active skill choices and carry through run hand-off. Full GUT suite passes (455 tests, 2,773 assertions).
+- [ ] Step 8b: Design and add the new Mộc and Kim active skills; deferred by the user for a later step.
 
 ## Boss Overhaul: Thổ Ngưu (plan-boss.md)
 
@@ -26,12 +40,13 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P1
 - [x] Implement the phase split, wave windows, element swap, and arena changes.
 - [x] Add the boss move set, charge/shockwave logic, and projectile behavior.
 - [x] Wire wave spawns, early-clear stagger logic, and boss-death cleanup; existing rewards remain wired.
-- [x] Verify the full GUT suite (419 tests, 2,596 assertions, 0 failures).
+- [x] Verify the full GUT suite (420 tests, 2,608 assertions, 0 failures).
 - [x] Aim rocks at elevated players with a visible trajectory tell; add warning/crumble/recovery behavior to boss-room platforms.
 - [x] Move Thổ Ngưu to the arena center and have it fly during each invulnerability window; verify movement in an integration test (9/9 boss tests pass).
 - [x] Add element-tinted diamond ground sparks along the travelling shockwave, reusing and intensifying the plunge particle effect.
 - [x] Give boss melee, charge, rock, and shockwave hits heavy-weight impact feedback; verify hit data and melee configuration.
 - [x] Make Thổ Ngưu intangible during passive invulnerability windows and restore body collision when the window ends.
+- [x] Add element-reactive motion ribbon trail and fading afterimage shadows for the boss charge attack.
 - [ ] Tune and verify the boss interactively.
 
 ## Shop & Skills Expansion (docs/plan-shop-and-skills.md)
@@ -217,11 +232,12 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P1
 - P12 verification: 257/257 tests passed, 1,658 assertions, 0 failures, 2 expected warnings.
 - P13 verification: 269/269 tests passed, 1,760 assertions, 0 failures, 2 expected warnings.
 - P14 verification: 287/287 tests passed, 1,841 assertions, 0 failures, 2 expected warnings; headless shutdown emits resource leak diagnostics. Manual gameplay checkpoint remains pending.
-- Latest full-suite run: 370/370 tests passed, 2,280 assertions, 0 failures. Headless output includes the expected SpriteVisual fallback error from its negative-path test and existing shutdown resource diagnostics.
+- Latest full-suite run: 437/437 tests passed, 2,686 assertions, 0 failures. Headless output includes the expected SpriteVisual fallback error from its negative-path test and existing shutdown resource diagnostics.
 - Shop & Skills Expansion Step 4.2 is implemented: shop state survives save/resume, purchases autosave, and legacy snapshots remain supported. Focused persistence tests pass (6 tests, 34 assertions).
 - Shop & Skills Expansion Step 5 is implemented: reaction ranks are shown on upgrade cards, combat popups, and the HUD strip. Focused UpgradeManager, shop HUD, combat reaction, and persistence tests pass; the full suite passes.
 - Shop & Skills Expansion Step 6 (Maid's Guard) is implemented. Focused shield tests pass (9 tests), including shielded bonus-damage and Overgrowth turret regressions; DoT remains unblocked.
 - Shop & Skills Expansion Step 7 (Energy system and Maid's Sweep) is implemented. Focused `test_maid_sweep.gd` tests pass (15 tests); the full suite passes (370/370).
+- P16 Skills Rework Steps 1–3 are implemented; Step 3 adds the passive HUD slot, one-card passive replacement, and playtest-panel equipping. Focused tests pass (39 tests, 148 assertions); full GUT suite passes (437 tests, 2,686 assertions).
 - Shop & Skills Expansion Step 8 (Heavy Hit) is implemented; focused tests pass (6 tests, 32 assertions).
 - Shop & Skills Expansion Step 9 (shielder support enemy) is implemented; focused tests pass (6 tests, 26 assertions), including a platform-edge regression and shield visual checks. Full GUT suite: 382/382 passed, 2,338 assertions, 0 failures.
 - Manual playtest setup: `scenes/world/test_arena.tscn` now includes a Bow pickup and the shielder with nearby enemy allies. Retreat movement checks for ground ahead; the arena starts in a headless smoke check. Human gameplay timing/spacing feedback remains pending.
@@ -247,4 +263,4 @@ P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9 → P10 → P1
 
 ## Immediate next action
 
-- Verify Step 10, then tune placeholder values in playtesting when ready; shielder retreat timing is accepted for now.
+- Continue Step 8 of Skills Rework (`plan-skills.md`): design and implement the new Mộc and Kim active skills. The optional loadout passive column is implemented; the user deferred the active skills for a later step. Interactive tuning for P14/P15 remains pending human playtest.

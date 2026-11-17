@@ -52,6 +52,7 @@ signal reversed_hit_taken
 ## real to shred, same reasoning as current_health existing purely so
 ## DotEffect had something real to damage.
 @export var armor: float = 10.0
+var base_armor: float = 10.0
 
 ## Local offset for the A.1 element-pattern indicator above this entity.
 ## Set this right after ElementalCombatant.new(), before add_child() —
@@ -128,6 +129,7 @@ var _armor_buff_vfx: Node2D
 
 
 func _ready() -> void:
+	base_armor = armor
 	add_to_group(ALL_COMBATANTS_GROUP)
 	_element_indicator = ElementIndicator.new()
 	_element_indicator.position = indicator_offset
@@ -295,9 +297,15 @@ func get_speed_multiplier() -> float:
 	return slow_effect.get_speed_multiplier()
 
 
-func mitigate_damage(raw_damage: float) -> float:
-	var effective_armor := armor + armor_buff.get_bonus_armor()
+func mitigate_damage(raw_damage: float, passive_armor_bonus: float = 0.0) -> float:
+	var effective_armor := armor + armor_buff.get_bonus_armor() + passive_armor_bonus
 	return raw_damage * (100.0 / (100.0 + effective_armor))
+
+
+func shred_armor_to_floor(amount: float, floor_ratio: float) -> void:
+	var armor_floor := maxf(base_armor, 0.0) * clampf(floor_ratio, 0.0, 1.0)
+	var applied_shred := minf(maxf(amount, 0.0), maxf(armor - armor_floor, 0.0))
+	armor = maxf(armor - applied_shred, 0.0)
 
 
 ## For an owner's starting/default status (e.g. TestDummy's Kim start).
@@ -839,7 +847,14 @@ func _apply_root_break_burst(stagger_duration: float, base_stagger: float, attac
 ## (never scaled by the triggering hit), decaying after ~6-10s (8s used
 ## here, the middle of that range) — this reads the definition literally
 ## rather than reusing the triggering hit's own charge/duration numbers.
-func spawn_zone(element: StringName, radius: float = -1.0, lifetime: float = -1.0) -> void:
+func spawn_zone(
+	element: StringName,
+	radius: float = -1.0,
+	lifetime: float = -1.0,
+	tags_overgrowth_link: bool = false,
+	armor_shred_amount: float = 0.0,
+	armor_shred_floor_ratio: float = 0.5
+) -> void:
 	var scene_root := get_tree().current_scene
 	if scene_root == null:
 		return
@@ -850,6 +865,9 @@ func spawn_zone(element: StringName, radius: float = -1.0, lifetime: float = -1.
 		zone.radius = radius
 	if lifetime > 0.0:
 		zone.lifetime = lifetime
+	zone.tags_overgrowth_link = tags_overgrowth_link
+	zone.armor_shred_amount = armor_shred_amount
+	zone.armor_shred_floor_ratio = armor_shred_floor_ratio
 	scene_root.add_child(zone)
 
 
@@ -1129,8 +1147,15 @@ func cast_remove_enemy(target: ElementalCombatant) -> void:
 ## Overgrowth Snare: spawns an A.7 Zone centred on the caster — no
 ## separately-aimed location, since nothing else in this project aims
 ## (Hitbox is melee-proximity, Ore Surge radiates in a fixed spread).
-func cast_apply_area(element: StringName, radius: float, lifetime: float) -> void:
-	spawn_zone(element, radius, lifetime)
+func cast_apply_area(
+	element: StringName,
+	radius: float,
+	lifetime: float,
+	tags_overgrowth_link: bool = false,
+	armor_shred_amount: float = 0.0,
+	armor_shred_floor_ratio: float = 0.5
+) -> void:
+	spawn_zone(element, radius, lifetime, tags_overgrowth_link, armor_shred_amount, armor_shred_floor_ratio)
 
 
 func cast_area_burst(element: StringName, radius: float, damage: float = 0.0, control_duration: float = 0.0, slow_multiplier: float = 1.0, slow_duration: float = 0.0, charge: int = 2) -> void:

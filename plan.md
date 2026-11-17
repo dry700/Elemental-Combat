@@ -1,6 +1,6 @@
 # Current Implementation Plan
 
-Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The active boss plan is detailed in [plan-boss.md](plan-boss.md).
+Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md).
 
 ## Phase status
 
@@ -20,7 +20,8 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - [x] P12 — Run optimization and economy tuning (Phases 1–9 complete)
 - [x] P13 — Perfect Hit and weapon window expansion
 - [x] P14 — Skill system expansion (automated verification complete; interactive playtest checkpoint pending)
-- [ ] P15 — Boss Overhaul: Thổ Ngưu (implementation in progress; see [plan-boss.md](plan-boss.md))
+- [x] P15 — Boss Overhaul: Thổ Ngưu (automated verification complete; interactive tuning remains; see [plan-boss.md](plan-boss.md))
+- [ ] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
 
 ## Verified current state
 
@@ -40,6 +41,11 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - P14 GUT verification: 299 tests passed, 1,898 assertions, 0 failures; existing headless diagnostics remain.
 - P15 automated implementation adds Thổ Ngưu's phase swap, three clamped wave thresholds, passive/invulnerable windows, room wave spawning and cleanup, rock/charge/shockwave attacks, and HUD ticks/countdown. During invulnerability, the boss moves to the arena center, flies to a hover position, and is intangible. Rock aims in 2D with a trajectory tell; all boss attacks use heavy hit feedback; shockwaves pierce each target once and emit intensified, element-tinted diamond sparks along the ground; boss-room platforms warn, crumble on the player's timer, then recover. Full GUT suite: 419 tests, 2,596 assertions, 0 failures; interactive playtest remains.
 - In-run pause menu: Esc pauses gameplay and displays both equipped weapon and skill slots; Continue resumes, while Save and Exit persists a resumable snapshot and returns to the main menu. Save failures keep the pause menu open.
+- P16 Skills Rework Steps 1–3 are implemented: passive data/slot persistence, the HUD passive slot, single-card passive replacement, and playtest-panel equipping.
+- P16 Step 4 is implemented: Barkskin adds +5 armor through mitigation without changing saved armor; Throwing Blades shreds 0.5 armor on melee and arrow hits to a 50% base-armor floor, while skill projectiles do not shred. Full GUT suite: 443 tests, 2,697 assertions, 0 failures.
+- P16 Step 5 is implemented: Flame Dash rams using a temporary body-sized hitbox, deals 14 damage with 300 forward knockback and the normal Hỏa reaction/charge pipeline, and stops on the first enemy hit (including shielded targets). Misses complete the dash; early stops clean up the hitbox, i-frames and afterimages and retain the Dodge Perfect Hit window. Full GUT suite: 447 tests, 2,736 assertions, 0 failures.
+- P16 Step 6 is implemented: Overgrowth Snare tags enemies inside its zone for the existing Wildfire link chain; Shard Field shreds 0.5 armor per tick down to half of base armor. Existing reaction zones retain their prior behavior. Full GUT suite: 450 tests, 2,752 assertions, 0 failures.
+- P16 Step 7 test gate is complete: passive slot/effects, Flame Dash, and zone gimmicks have focused automated coverage; full GUT suite passes (450 tests across 68 scripts, 2,752 assertions, 0 failures). Manual balance playtest remains.
 - Step 7 energy system and Maid's Sweep: each energy-gated skill has a per-skill meter filled only by player-triggered reactions involving its element (Vũ and enemy-caused reactions excluded; 5/10/20 by tier); Maid's Sweep consumes the full meter to apply a refresh-only Thổ weapon buff (×1.4 damage, ×1.5 reach/hitbox, ~15s) read only at the hitbox-config site, never on raw Charge. Meters persist across save/resume; the HUD shows a radial energy ring with a non-color full cue.
 - Step 8 Heavy Hit adds capped hold-and-release attacks for bow, greatsword, and hammer. Step 9 adds a shielder support enemy, shared one-hit shield handling, and a chunk spawn point.
 
@@ -52,12 +58,13 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 
 ## Exact next item
 
-- P15 automated implementation is complete through build-order steps 1–6, including center-flight and intangibility during passive windows, target-piercing shockwaves with intensified travelling sparks, and heavy hit feedback for all boss attacks. The full GUT suite passes (419 tests, 2,596 assertions, 0 failures). Next: interactive pass for attack timing, jumpability, and wave/support spacing. The P14 in-game skill visual checkpoint also remains pending.
+- P16 — Skills Rework ([plan-skills.md](plan-skills.md)): Steps 1–7 and the optional loadout passive-column subtask are implemented. New Mộc and Kim active skills remain deferred pending design. Full GUT suite passes (455 tests across 69 scripts, 2,773 assertions, 0 failures). Interactive playtest tuning for P14/P15 remains pending human playtest.
 
 ## Deferred work
 
+- P16 — Skills Rework: design and add the 2 new actives (Mộc/Kim); loadout passive column is implemented. Balance playtest remains.
+- P15 — Boss Overhaul: Thổ Ngưu automated build order complete; interactive pass for attack timing, jumpability, and wave/support spacing remains.
 - P14 implementation and test-arena playtest tooling are complete; finish the recorded interactive checkpoint before gameplay balance tuning.
-- P15 — Boss Overhaul: Thổ Ngưu is in progress. Stats, widened arena, boss wave/passive states, wave director, charge/rock/shockwave attacks, 2D rock trajectory telegraph, timed boss platforms, and HUD threshold/countdown feedback are implemented; interactive tuning remains.
 - Shop and Skills Expansion: Steps 1–3, Step 4.1 (interleaved room/shop run sequence), Step 4.2 (shop-state persistence), Step 5 (reaction-upgrade visual clues), Step 6 (Maid's Guard one-hit shield), and Step 7 (energy system and Maid's Sweep) are implemented.
 - Shop & Skills Expansion Steps 8–9 (Heavy Hit and the shielder support enemy) are implemented. Step 9 focused tests pass (6 tests, 22 assertions), including the cliff-edge regression.
 - Shop & Skills Expansion Step 5 (reaction-upgrade visual clues) is implemented. Its focused UpgradeManager, shop HUD, combat reaction, and run-persistence tests pass. At Step 5 completion, the suite had 340/340 tests and 2,109 assertions; the SpriteVisual fallback error is expected by its negative-path test.
@@ -69,6 +76,6 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 ## Key verification record
 
 - Full suite command: `& "E:\game-engine\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe" --headless --path "E:\FYP\elemental_roguelike\elemental_roguelike" -s addons/gut/gut_cmdln.gd -gdir=res://test -ginclude_subdirs -gexit`
-- Latest full suite: 419 tests passed, 2,596 assertions, 0 failures. The SpriteVisual fallback error is expected by its negative-path test; headless shutdown reports existing resource diagnostics.
+- Latest full suite: 437 tests passed, 2,686 assertions, 0 failures. The SpriteVisual fallback error is expected by its negative-path test; headless shutdown reports existing resource diagnostics.
 - P13 result: 269 passing tests, 1,756 assertions, 0 failures. Two expected headless warnings remain.
 - Static analysis: clean across all workspace files.

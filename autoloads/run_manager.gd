@@ -48,6 +48,7 @@ var pending_weapon_path: String = ""
 var pending_secondary_weapon_path: String = ""
 var pending_skill_1_path: String = ""
 var pending_skill_2_path: String = ""
+var pending_passive_path: String = ""
 var pending_weapon_rune: Dictionary = {}
 var pending_secondary_weapon_rune: Dictionary = {}
 
@@ -73,6 +74,13 @@ func consume_pending_loadout(player: Player) -> void:
 		var s2 := load(pending_skill_2_path) as SkillData
 		if s2 != null:
 			player.skill_2 = s2
+	player.passive_skill = null
+	if pending_passive_path != "":
+		var passive := load(pending_passive_path) as SkillData
+		if passive == null or not (passive.is_passive or passive.function == SkillData.Function.PASSIVE):
+			push_warning("RunManager: pending passive skill is invalid: %s" % pending_passive_path)
+		else:
+			player.passive_skill = passive
 	if not pending_weapon_rune.is_empty():
 		var r := RuneData.from_dict(pending_weapon_rune)
 		if r != null:
@@ -85,6 +93,7 @@ func consume_pending_loadout(player: Player) -> void:
 	pending_secondary_weapon_path = ""
 	pending_skill_1_path = ""
 	pending_skill_2_path = ""
+	pending_passive_path = ""
 	pending_weapon_rune = {}
 	pending_secondary_weapon_rune = {}
 
@@ -330,6 +339,7 @@ func _finish_run(outcome: String, rooms_cleared: int) -> void:
 		pending_secondary_weapon_path = _player.secondary_weapon.resource_path if _player.secondary_weapon != null else ""
 		pending_skill_1_path = _player.skill_1.resource_path if _player.skill_1 != null else ""
 		pending_skill_2_path = _player.skill_2.resource_path if _player.skill_2 != null else ""
+		pending_passive_path = _player.passive_skill.resource_path if _player.passive_skill != null else ""
 		pending_weapon_rune = _player.weapon_rune.to_dict() if _player.weapon_rune != null else {}
 		pending_secondary_weapon_rune = _player.secondary_weapon_rune.to_dict() if _player.secondary_weapon_rune != null else {}
 	
@@ -356,6 +366,7 @@ func _capture_pending_loadout() -> void:
 	pending_secondary_weapon_path = _player.secondary_weapon.resource_path if _player.secondary_weapon != null else ""
 	pending_skill_1_path = _player.skill_1.resource_path if _player.skill_1 != null else ""
 	pending_skill_2_path = _player.skill_2.resource_path if _player.skill_2 != null else ""
+	pending_passive_path = _player.passive_skill.resource_path if _player.passive_skill != null else ""
 	pending_weapon_rune = _player.weapon_rune.to_dict() if _player.weapon_rune != null else {}
 	pending_secondary_weapon_rune = _player.secondary_weapon_rune.to_dict() if _player.secondary_weapon_rune != null else {}
 

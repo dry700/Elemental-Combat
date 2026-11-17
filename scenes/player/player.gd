@@ -19,6 +19,7 @@ signal weapon_changed(is_primary: bool, new_weapon: WeaponStats)
 
 ## Same reasoning as weapon_changed above, for SkillPickup.
 signal skill_changed(is_primary: bool, new_skill: SkillData)
+signal passive_skill_changed(new_skill: SkillData)
 
 ## Fires exactly once, the instant current_health first reaches 0 — see
 ## _apply_damage()/_die(). RunManager listens to this to know a run has
@@ -83,6 +84,7 @@ var secondary_weapon_rune: RuneData = null
 
 @export var skill_1: SkillData
 @export var skill_2: SkillData
+@export var passive_skill: SkillData
 
 ## --- Health (didn't exist before — DoT needs something real to damage) ---
 @export var max_health: float = 100.0
@@ -119,6 +121,18 @@ var _last_dodge_end_time: float = -999.0
 var _dash_shadow_active: bool = false
 var _dash_shadow_timer: float = 0.0
 var _dash_shadow_color: Color = Color.WHITE
+var _skill_dash_active: bool = false
+var _skill_dash_original_shape_size: Vector2 = Vector2.ZERO
+var _skill_dash_original_shape_position: Vector2 = Vector2.ZERO
+var _skill_dash_original_hitbox_position: Vector2 = Vector2.ZERO
+var _skill_dash_original_damage: float = 0.0
+var _skill_dash_original_knockback: float = 0.0
+var _skill_dash_original_weight: StringName = &"none"
+var _skill_dash_original_element: StringName = Elements.NONE
+var _skill_dash_original_charge: int = 0
+var _skill_dash_original_perfect_condition: WeaponStats.PerfectCondition = WeaponStats.PerfectCondition.NONE
+var _skill_dash_original_perfect_multiplier: float = 1.5
+var _skill_dash_original_knockback_direction: Vector2 = Vector2.ZERO
 var _attack_timer: float = 0.0
 var _current_attack_duration: float = 0.25
 var _current_active_window: Vector2 = Vector2(0.08, 0.16)
@@ -173,6 +187,8 @@ func _ready() -> void:
 		
 	add_to_group("player")  # Lets VisionBlocker (Douse's steam cloud, A.2) find the player generically.
 	hurtbox.hit_received.connect(_on_hurtbox_hit)
+	hitbox.hit_landed.connect(on_weapon_hit_landed)
+	hitbox.hit_landed.connect(_on_skill_dash_hit)
 	max_health += UpgradeManager.vitality_hp_bonus()
 	current_health = max_health
 	if weapon == null:
@@ -546,9 +562,10 @@ func _process_dodge(delta: float) -> void:
 				remove_collision_exception_with(enemy)
 
 	if _dodge_timer >= _active_dodge_duration:
-		_dash_shadow_active = false
-		_last_dodge_end_time = Time.get_ticks_msec() / 1000.0
-		state = State.IDLE if is_on_floor() else State.FALL
+		if _skill_dash_active:
+			_finish_skill_dash(false)
+		else:
+			_finish_dodge(false)
 
 
 func _try_start_attack() -> void:
@@ -985,7 +1002,7 @@ func _try_debug_test_effects() -> void:
 ## duplicating per-slot logic — mirrors how weapon/secondary_weapon
 ## already share _process_attack via _active_weapon.
 func _try_cast_skill(skill: SkillData, action_name: String) -> void:
-	if skill == null:
+	if skill == null or skill.is_passive or skill.function == SkillData.Function.PASSIVE:
 		return
 	if not Input.is_action_just_pressed(action_name):
 		return
@@ -1012,7 +1029,14 @@ func _try_cast_skill(skill: SkillData, action_name: String) -> void:
 		SkillData.Function.REMOVE_ENEMY:
 			_cast_remove_enemy_skill(skill)
 		SkillData.Function.APPLY_AREA:
-			elemental.cast_apply_area(skill.element, skill.zone_radius, skill.zone_lifetime)
+			elemental.cast_apply_area(
+				skill.element,
+				skill.zone_radius,
+				skill.zone_lifetime,
+				skill.zone_tags_overgrowth_link,
+				skill.zone_shred_amount,
+				skill.zone_shred_floor_ratio
+			)
 		SkillData.Function.AREA_BURST:
 			elemental.cast_area_burst(skill.element, skill.radius, skill.damage, skill.control_duration, skill.slow_multiplier, skill.slow_duration, charge)
 		SkillData.Function.JUMP_SLAM:
@@ -1024,7 +1048,7 @@ func _try_cast_skill(skill: SkillData, action_name: String) -> void:
 				fan_direction = (fan_target.global_position - global_position).normalized()
 			elemental.cast_projectile_fan(skill.element, charge, fan_direction, skill.projectile_count, skill.spread_deg, skill.damage, skill.projectile_speed, skill.projectile_lifetime, skill.pierce, skill.shred_amount)
 		SkillData.Function.DASH:
-			_start_skill_dash(skill)
+			_start_skill_dash(skill, charge)
 		SkillData.Function.BUFF_ARMOR:
 			elemental.cast_buff_armor(skill.armor_bonus, skill.buff_duration)
 		SkillData.Function.APPLY_SHIELD:
@@ -1137,9 +1161,11 @@ func _cast_remove_enemy_skill(skill: SkillData) -> void:
 	if target != null:
 		elemental.cast_remove_enemy(target)
 
-func _start_skill_dash(skill: SkillData) -> void:
+func _start_skill_dash(skill: SkillData, charge: int = -1) -> void:
 	if skill.clear_slow:
 		elemental.slow_effect.clear()
+	if skill.dash_stops_on_hit and not _configure_skill_dash_hitbox(skill, charge if charge >= 0 else _resolve_skill_charge(skill)):
+		return
 	var dash_duration := maxf(skill.dash_iframes, 0.2)
 	state = State.DODGE
 	_dodge_timer = 0.0
@@ -1147,6 +1173,78 @@ func _start_skill_dash(skill: SkillData) -> void:
 	_active_dodge_iframe_window = Vector2(0.0, skill.dash_iframes)
 	velocity = Vector2(facing * skill.dash_distance / dash_duration, 0.0)
 	_start_dash_shadows(ElementIndicator.ELEMENT_COLOR.get(skill.element, Color(0.9, 0.9, 1.0)))
+	if skill.dash_stops_on_hit:
+		_skill_dash_active = true
+		hitbox.enable()
+
+
+func _configure_skill_dash_hitbox(skill: SkillData, charge: int) -> bool:
+	var rect := hitbox_shape.shape as RectangleShape2D
+	if rect == null:
+		push_error("Player._configure_skill_dash_hitbox: expected a rectangular hitbox shape")
+		return false
+	_skill_dash_original_shape_size = rect.size
+	_skill_dash_original_shape_position = hitbox_shape.position
+	_skill_dash_original_hitbox_position = hitbox.position
+	_skill_dash_original_damage = hitbox.damage
+	_skill_dash_original_knockback = hitbox.knockback_strength
+	_skill_dash_original_weight = hitbox.weapon_weight
+	_skill_dash_original_element = hitbox.element
+	_skill_dash_original_charge = hitbox.charge
+	_skill_dash_original_perfect_condition = hitbox.perfect_condition
+	_skill_dash_original_perfect_multiplier = hitbox.perfect_multiplier
+	_skill_dash_original_knockback_direction = hitbox.knockback_direction_override
+
+	rect.size = Vector2(12.0, 16.0)
+	hitbox_shape.position = Vector2(6.0, 0.0)
+	hitbox.position = Vector2(6.0, 0.0)
+	hitbox.damage = skill.dash_damage
+	hitbox.knockback_strength = skill.dash_knockback
+	hitbox.weapon_weight = &"heavy"
+	hitbox.element = skill.element
+	hitbox.charge = charge
+	hitbox.perfect_condition = WeaponStats.PerfectCondition.NONE
+	hitbox.knockback_direction_override = Vector2(facing, 0.0)
+	return true
+
+
+func _on_skill_dash_hit(_hurtbox: Hurtbox) -> void:
+	if _skill_dash_active:
+		_finish_skill_dash()
+
+
+func _finish_skill_dash(stop_velocity: bool = true) -> void:
+	if not _skill_dash_active:
+		return
+	_skill_dash_active = false
+	hitbox.disable()
+	var rect := hitbox_shape.shape as RectangleShape2D
+	if rect != null:
+		rect.size = _skill_dash_original_shape_size
+	hitbox_shape.position = _skill_dash_original_shape_position
+	hitbox.position = _skill_dash_original_hitbox_position
+	hitbox.damage = _skill_dash_original_damage
+	hitbox.knockback_strength = _skill_dash_original_knockback
+	hitbox.weapon_weight = _skill_dash_original_weight
+	hitbox.element = _skill_dash_original_element
+	hitbox.charge = _skill_dash_original_charge
+	hitbox.perfect_condition = _skill_dash_original_perfect_condition
+	hitbox.perfect_multiplier = _skill_dash_original_perfect_multiplier
+	hitbox.knockback_direction_override = _skill_dash_original_knockback_direction
+	_finish_dodge(stop_velocity)
+
+
+func _finish_dodge(stop_velocity: bool) -> void:
+	_dash_shadow_active = false
+	_last_dodge_end_time = Time.get_ticks_msec() / 1000.0
+	hurtbox.invulnerable = false
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(enemy) and enemy is CollisionObject2D:
+				remove_collision_exception_with(enemy)
+	if stop_velocity:
+		velocity = Vector2.ZERO
+	state = State.IDLE if is_on_floor() else State.FALL
 
 
 func _start_dash_shadows(tint: Color) -> void:
@@ -1247,6 +1345,9 @@ func apply_rune(rune: RuneData, is_primary: bool) -> RuneData:
 ## itself) — a deliberate simplification, not a bug: cooldowns tracking
 ## a skill no longer even equipped wouldn't mean anything to carry over.
 func swap_skill(is_primary: bool, new_skill: SkillData) -> SkillData:
+	if new_skill != null and (new_skill.is_passive or new_skill.function == SkillData.Function.PASSIVE):
+		push_warning("Player.swap_skill: cannot equip passive skill '%s' to active slot" % new_skill.skill_name)
+		return null
 	var previous: SkillData
 	if is_primary:
 		previous = skill_1
@@ -1259,11 +1360,48 @@ func swap_skill(is_primary: bool, new_skill: SkillData) -> SkillData:
 	skill_changed.emit(is_primary, new_skill)
 	return previous
 
+
+func swap_passive_skill(new_skill: SkillData) -> SkillData:
+	if new_skill != null and not (new_skill.is_passive or new_skill.function == SkillData.Function.PASSIVE):
+		push_warning("Player.swap_passive_skill: cannot equip active skill '%s' to passive slot" % new_skill.skill_name)
+		return null
+	var previous: SkillData = passive_skill
+	passive_skill = new_skill
+	if new_skill != null:
+		SaveManager.record_skill_unlock(new_skill.resource_path)
+	passive_skill_changed.emit(new_skill)
+	return previous
+
+
 func would_duplicate_skill(is_primary: bool, candidate: SkillData) -> bool:
 	if candidate == null or candidate.resource_path.is_empty():
 		return false
 	var other := skill_2 if is_primary else skill_1
-	return other != null and other.resource_path == candidate.resource_path
+	if other != null and other.resource_path == candidate.resource_path:
+		return true
+	if passive_skill != null and passive_skill.resource_path == candidate.resource_path:
+		return true
+	return false
+
+
+func would_duplicate_passive_skill(candidate: SkillData) -> bool:
+	if candidate == null or candidate.resource_path.is_empty():
+		return false
+	if skill_1 != null and skill_1.resource_path == candidate.resource_path:
+		return true
+	if skill_2 != null and skill_2.resource_path == candidate.resource_path:
+		return true
+	return false
+
+
+func is_passive_skill_equipped(candidate: SkillData) -> bool:
+	if candidate == null or passive_skill == null:
+		return false
+	if passive_skill == candidate:
+		return true
+	return not candidate.resource_path.is_empty() \
+			and passive_skill.resource_path == candidate.resource_path
+
 
 func get_skill_cooldown_ratio(skill: SkillData) -> float:
 	if skill == null or skill.cooldown <= 0.0:
@@ -1403,11 +1541,35 @@ func _on_bonus_damage_dealt(amount: float) -> void:
 func _apply_damage(amount: float, is_perfect: bool = false) -> void:
 	if _is_dead or playtest_invincible:
 		return
-	var mitigated = elemental.mitigate_damage(amount)
+	var mitigated = elemental.mitigate_damage(amount, _get_passive_armor_bonus())
 	DamagePopup.spawn(self, mitigated, Vector2(0, -10), is_perfect)
 	current_health = maxf(current_health - mitigated, 0.0)
 	if current_health <= 0.0:
 		_die()
+
+
+func _get_passive_armor_bonus() -> float:
+	if passive_skill == null or not (passive_skill.is_passive or passive_skill.function == SkillData.Function.PASSIVE):
+		return 0.0
+	return passive_skill.passive_armor_bonus
+
+
+func on_weapon_hit_landed(hurtbox: Hurtbox) -> void:
+	if _skill_dash_active:
+		return
+	if passive_skill == null or not (passive_skill.is_passive or passive_skill.function == SkillData.Function.PASSIVE):
+		return
+	if passive_skill.passive_shred_amount <= 0.0 or hurtbox == null or not is_instance_valid(hurtbox):
+		return
+	if hurtbox.owner == null:
+		return
+	var target_elemental := hurtbox.owner.get("elemental") as ElementalCombatant
+	if target_elemental == null:
+		return
+	target_elemental.shred_armor_to_floor(
+		passive_skill.passive_shred_amount,
+		passive_skill.passive_shred_floor_ratio
+	)
 
 
 func _die() -> void:
@@ -1438,6 +1600,7 @@ func to_save_state() -> Dictionary:
 		"secondary_weapon_rune": secondary_weapon_rune.to_dict() if secondary_weapon_rune != null else null,
 		"skill_1_path": skill_1.resource_path if skill_1 != null else "",
 		"skill_2_path": skill_2.resource_path if skill_2 != null else "",
+		"passive_path": passive_skill.resource_path if passive_skill != null else "",
 		"skill_energy": _serialize_skill_energy(),
 	}
 
@@ -1480,6 +1643,7 @@ func apply_save_state(saved_state: Dictionary) -> void:
 
 	_load_skill_path(saved_state.get("skill_1_path", ""), true)
 	_load_skill_path(saved_state.get("skill_2_path", ""), false)
+	_load_passive_path(saved_state.get("passive_path", saved_state.get("passive_skill_path", "")))
 	# §7.1 — restore energy meters keyed by the freshly-loaded skill
 	# instances. Legacy snapshots without "skill_energy" start at 0.
 	_skill_energy.clear()
@@ -1515,3 +1679,13 @@ func _load_skill_path(path: String, is_primary: bool) -> void:
 		skill_1 = loaded
 	else:
 		skill_2 = loaded
+
+
+func _load_passive_path(path: String) -> void:
+	if path == "":
+		return
+	var loaded := load(path) as SkillData
+	if loaded == null:
+		push_warning("Player.apply_save_state: could not load passive skill at %s" % path)
+		return
+	passive_skill = loaded

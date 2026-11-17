@@ -5,9 +5,8 @@
 [resource]
 script = ExtResource("1")
 skill_name = "Barkskin"
-description = "Harden your skin, gaining 15 armor for six seconds."
+description = "Passively gain 5 armor while equipped."
 element = &"moc"
-function = 8
-cooldown = 16.0
-armor_bonus = 15.0
-buff_duration = 6.0
+function = 12
+is_passive = true
+passive_armor_bonus = 5.0

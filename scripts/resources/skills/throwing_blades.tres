@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 skill_name = "Throwing Blades"
-description = "Throw three piercing metal blades that damage and shred armor."
+description = "Weapon hits shred 0.5 armor, down to 50% of the target's base armor."
 element = &"kim"
-function = 6
-cooldown = 10.0
-damage = 7.0
-projectile_count = 3
-spread_deg = 16.0
-pierce = true
-shred_amount = 1.0
+function = 12
+is_passive = true
+passive_shred_amount = 0.5
+passive_shred_floor_ratio = 0.5

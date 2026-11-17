@@ -1,7 +1,7 @@
 # Plan: Skills Rework (passive slot, Flame Dash ram, no duplicate skills)
 
-Status: **design only, no code written.** All numbers are placeholders to tune in playtesting.
-Maid's Guard and Maid's Sweep, the energy system, and the Skill station are specified in [plan-shop-and-skills.md](plan-shop-and-skills.md) and are **not repeated here**. This plan only covers the rest of the pool.
+Status: **Steps 1–7 and the Step 8 passive-column subtask implemented and automated tests verified (455 tests, 2,773 assertions, 0 failures).** The new Mộc and Kim actives remain deferred pending design; balance tuning remains subject to playtesting.
+Maid's Guard and Maid's Sweep, the energy system, and the Skill station are specified in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md) and are **not repeated here**. This plan only covers the rest of the pool.
 
 Rule for this plan: **no two skills may be the same effect in a different element.** Every skill needs its own signature effect (see section 1).
 
@@ -18,7 +18,7 @@ Rule for this plan: **no two skills may be the same effect in a different elemen
 | Tide Step | Stays the utility dash (clears your slow). |
 | Zone gimmicks | **Confirmed:** Overgrowth Snare tags enemies with Link; Shard Field shreds armor per tick (section 5). |
 | New actives | One new active each for **Mộc** and **Kim**, to be designed later. Each must have its own signature effect (section 1 rule). |
-| Loadout passive column | Added later, after the passive slot and both passives work. |
+| Loadout passive column | Implemented as an optional fifth column; it offers unlocked passives and a "None" choice. |
 | Passives and Charge | Passives never count toward the same-element rune-to-skill Charge bonus. |
 
 ---
@@ -96,9 +96,10 @@ Both act at the effect layer and **never touch raw reaction Charge**.
 - `_start_skill_dash()` already sets the dodge state, speed, duration and i-frames, so only the damage and the stop are new.
 - Enable the player's `Hitbox` with a body-sized shape in front of the player. `Hitbox` already emits `hit_landed` and only hits each enemy once per enable.
 - **On the first hit:** end the dash immediately (zero velocity), deal damage, apply hard knockback, and resolve the Hỏa reaction through the normal pipeline. If nothing is hit, the dash runs its full distance.
-- Placeholders: damage ~14, knockback ~300, reaction Charge from the existing `_resolve_skill_charge()`, cooldown 8s, shorter i-frames than Tide Step.
+- Flame Dash uses 14 damage, 300 forward knockback, reaction Charge from the existing `_resolve_skill_charge()`, cooldown 8s, and 0.16s of i-frames (shorter than Tide Step).
 - New optional `SkillData` fields (for example `dash_damage`, `dash_knockback`, `dash_stops_on_hit`) so other dash skills are unchanged.
 - **Early-exit cleanup:** `_process_dodge` only cleans up when its timer ends. A hit-triggered stop must also stop the dash shadows, set `_last_dodge_end_time`, return to idle or fall, and disable the hitbox. Otherwise the Dodge Perfect Hit timing and the hitbox state break.
+- The temporary ram hitbox is body-sized, uses the regular hit/reaction pipeline, and restores the weapon hitbox configuration when the dash ends. A shielded target still consumes the ram and stops the dash.
 - Enemies use `collision_layer = 0`, so the player never body-collides with them. The stop has to be scripted by the hit, not by collision. The existing enemy collision-exception code is probably a no-op.
 - Feedback: a heavy hit-stop and screen shake preset at impact. A shielded enemy absorbs the hit, and the dash still stops.
 - Synergy: ending the dash sets the Dodge Perfect Hit window for the next swing.
@@ -112,7 +113,7 @@ The zones are the only remaining same-effect pair. Each gimmick reuses the eleme
 | Skill | Gimmick |
 |---|---|
 | **Overgrowth Snare** (Mộc) | Enemies inside get the Overgrowth Link tag (`OVERGROWTH_GROUP`), so a later Wildfire chains through them. Ties into the Overgrowth/Wildfire setup. |
-| **Shard Field** (Kim) | Each zone tick shreds a little armor. Check it against the Throwing Blades passive so Kim doesn't over-stack shred; reuse the same 50% base-armor floor. |
+| **Shard Field** (Kim) | Each zone tick shreds 0.5 armor. It shares Throwing Blades' 50% base-armor floor so Kim doesn't over-stack shred. |
 
 Optional twists, only if the pool feels flat later:
 - **Earthen Bulwark:** short stagger/knockback immunity while active. Cap it so it doesn't trivialise the boss's charge stun or Break-Free.
@@ -140,8 +141,9 @@ Optional twists, only if the pool feels flat later:
 4. Barkskin passive and Throwing Blades passive (including base armor and the arrow hook).
 5. Flame Dash ram.
 6. Zone gimmicks (Snare Link tag, Shard Field armor shred per tick).
-7. Tests, then a playtest pass to tune numbers.
-8. Later: design and add the new Mộc and Kim actives, then the loadout passive column.
+7. Automated tests cover the passive slot/effects, Flame Dash ram, and both zone gimmicks; full GUT suite passes (450 tests, 2,752 assertions). Manual playtest is still needed to tune balance.
+8. Add the optional loadout passive column; active/passive pools are separate and the passive choice carries through new-run and next-loop hand-off. **Complete.**
+9. Later: design and add the new Mộc and Kim actives. **Deferred by user; Step 8 remains incomplete overall.**
 
 ---
 

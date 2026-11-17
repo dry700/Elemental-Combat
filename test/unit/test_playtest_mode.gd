@@ -100,18 +100,51 @@ func test_playtest_can_buy_sinh_rank_two_favoring_the_other_element() -> void:
 	assert_eq(UpgradeManager.sinh_favored_element(pair), other)
 
 
-func test_playtest_skill_selector_lists_and_equips_every_skill_without_unlocking_it() -> void:
+func test_playtest_skill_selector_lists_and_equips_every_active_skill_without_unlocking_it() -> void:
 	assert_not_null(PlaytestMode._skill_target)
-	assert_eq(PlaytestMode._skill_target.item_count, SkillPool.SKILL_PATHS.size())
+	assert_not_null(PlaytestMode._passive_target)
+	var active_paths: Array[String] = []
+	var passive_paths: Array[String] = []
+	for skill_path in SkillPool.SKILL_PATHS:
+		var skill := load(skill_path) as SkillData
+		if skill.is_passive or skill.function == SkillData.Function.PASSIVE:
+			passive_paths.append(skill_path)
+		else:
+			active_paths.append(skill_path)
+	assert_eq(PlaytestMode._skill_target.item_count, active_paths.size())
+	assert_eq(PlaytestMode._passive_target.item_count, passive_paths.size())
 	var unlocked_before := SaveManager.get_unlocked_skill_paths()
 
-	for index in SkillPool.SKILL_PATHS.size():
+	for index in active_paths.size():
 		PlaytestMode._skill_target.select(index)
 		PlaytestMode._equip_selected_skill(true)
-		var selected_path := str(PlaytestMode._skill_target.get_item_metadata(index))
+		var selected_path := active_paths[index]
 		assert_eq(player.skill_1.resource_path, selected_path)
 
 	assert_eq(SaveManager.get_unlocked_skill_paths(), unlocked_before)
+
+func test_playtest_passive_slot_entry_equips_a_passive_only():
+	var active := SkillData.new()
+	player.skill_1 = active
+	var passive := SkillData.new()
+	passive.skill_name = "Test Passive"
+	passive.is_passive = true
+	passive.function = SkillData.Function.PASSIVE
+
+	PlaytestMode._equip_passive_skill(player, passive)
+
+	assert_eq(player.passive_skill, passive)
+	assert_eq(player.skill_1, active)
+
+func test_playtest_active_skill_entry_rejects_passive_skills():
+	var passive := SkillData.new()
+	passive.skill_name = "Test Passive"
+	passive.is_passive = true
+	passive.function = SkillData.Function.PASSIVE
+
+	PlaytestMode._equip_active_skill(player, passive, true)
+
+	assert_null(player.skill_1)
 
 
 func test_playtest_skill_selector_blocks_duplicate_in_other_slot() -> void:

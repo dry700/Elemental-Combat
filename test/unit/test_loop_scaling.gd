@@ -36,6 +36,7 @@ func after_each():
 	RunManager.pending_secondary_weapon_path = ""
 	RunManager.pending_skill_1_path = ""
 	RunManager.pending_skill_2_path = ""
+	RunManager.pending_passive_path = ""
 	RunManager.pending_weapon_rune = {}
 	RunManager.pending_secondary_weapon_rune = {}
 	UpgradeManager.reset()
@@ -106,6 +107,7 @@ func test_start_next_loop_increments_loop_and_preserves_upgrades():
 
 func test_start_next_loop_from_active_shop_captures_loadout_and_clears_resume_save():
 	player.weapon = load("res://scripts/resources/weapons/training_dagger.tres")
+	player.passive_skill = load("res://scripts/resources/skills/barkskin.tres")
 	RunManager._sequence = ["res://scenes/world/rooms/boss_shop_room.tscn"]
 	RunManager._run_active = true
 	SaveManager.save_in_progress_run(RunManager._sequence, 0, player.to_save_state(), 12.0)
@@ -116,6 +118,7 @@ func test_start_next_loop_from_active_shop_captures_loadout_and_clears_resume_sa
 	assert_false(RunManager._run_active)
 	assert_false(SaveManager.has_in_progress_run())
 	assert_eq(RunManager.pending_weapon_path, player.weapon.resource_path)
+	assert_eq(RunManager.pending_passive_path, player.passive_skill.resource_path)
 
 func test_finish_run_win_keeps_upgrades_and_carries_runes():
 	UpgradeManager.award_qi(50.0)
@@ -124,11 +127,13 @@ func test_finish_run_win_keeps_upgrades_and_carries_runes():
 	var rune := RuneData.new()
 	rune.element = Elements.HOA
 	player.weapon_rune = rune
+	player.passive_skill = load("res://scripts/resources/skills/throwing_blades.tres")
 	
 	RunManager._finish_run("win", 3)
 	assert_eq(UpgradeManager.weapon_might_multiplier(), 1.1)
 	assert_false(RunManager.pending_weapon_rune.is_empty())
 	assert_eq(RunManager.pending_weapon_rune.get("element"), Elements.HOA)
+	assert_eq(RunManager.pending_passive_path, player.passive_skill.resource_path)
 	
 	# Simulating next loop start consuming pending loadout
 	var new_player_scene: PackedScene = load("res://scenes/player/player.tscn")
@@ -137,7 +142,10 @@ func test_finish_run_win_keeps_upgrades_and_carries_runes():
 	RunManager.consume_pending_loadout(new_player)
 	assert_not_null(new_player.weapon_rune)
 	assert_eq(new_player.weapon_rune.element, Elements.HOA)
+	assert_not_null(new_player.passive_skill)
+	assert_eq(new_player.passive_skill.resource_path, player.passive_skill.resource_path)
 	assert_true(RunManager.pending_weapon_rune.is_empty())
+	assert_eq(RunManager.pending_passive_path, "")
 
 func test_loss_resets_loop_and_upgrades():
 	RunManager.loop = 3
@@ -184,4 +192,3 @@ func test_room_completion_runlog_output():
 	
 	RunManager._log_room_completed(1)
 	pass_test("Runlog executed without error")
-

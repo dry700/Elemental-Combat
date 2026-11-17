@@ -1,14 +1,9 @@
 class_name SkillData
 extends Resource
-## Describes one active skill (Appendix A.5). Resource-based, same
-## reasoning as WeaponStats — authored/tuned as .tres assets rather than
-## hardcoded. A.5 frames skills as shared between player and elemental
-## enemies/bosses; only the player casts these for now since A.6 enemy
-## AI doesn't exist yet, but nothing here is player-specific.
+## Describes one active skill (Appendix A.5) or passive skill (plan-skills.md).
+## Resource-based, same reasoning as WeaponStats — authored/tuned as .tres
+## assets rather than hardcoded.
 
-## What a cast actually DOES, resolved once here instead of scattered
-## across Player's input handling — mirrors WeaponStats.resolve_swing()
-## owning its own resolution rather than the caller.
 enum Function {
 	APPLY_SELF,          ## Stoneguard: status.apply() straight to self, no reaction check (A.3's Wu-bait case — building up your OWN status, not reacting to a hit).
 	REMOVE_APPLY_SELF,   ## Cleansing Tide: clears own status (bypasses Charge), then applies a fresh one.
@@ -22,6 +17,7 @@ enum Function {
 	JUMP_SLAM,
 	APPLY_SHIELD,
 	APPLY_SWEEP_BUFF,    ## Maid's Sweep: energy-gated self-buff that makes weapon swings Thổ with bigger reach/hitbox and a damage multiplier (plan-shop-and-skills §7).
+	PASSIVE,             ## Passive skills (plan-skills §2): never cast, active while equipped in the passive slot.
 }
 
 enum CastVFXStyle {
@@ -34,6 +30,8 @@ enum CastVFXStyle {
 @export var icon: Texture2D
 @export var element: StringName = &"none"
 @export var function: Function = Function.APPLY_SELF
+## Passive skills (plan-skills §2): works while equipped, never cast.
+@export var is_passive: bool = false
 @export var cast_vfx_style: CastVFXStyle = CastVFXStyle.BURST
 @export var cooldown: float = 10.0
 ## Energy-gated skills (plan-shop-and-skills §7): no cooldown — cast only
@@ -63,6 +61,16 @@ enum CastVFXStyle {
 @export var dash_iframes: float = 0.0
 @export var clear_slow: bool = false
 
+## Passive effect fields (plan-skills §3)
+@export var passive_armor_bonus: float = 0.0
+@export var passive_shred_amount: float = 0.0
+@export var passive_shred_floor_ratio: float = 0.5
+
+## Flame Dash ram fields (plan-skills §4)
+@export var dash_damage: float = 0.0
+@export var dash_knockback: float = 0.0
+@export var dash_stops_on_hit: bool = false
+
 ## APPLY_SINGLE_TARGET / REMOVE_ENEMY only. No aim/targeting system
 ## exists anywhere else in this project (Hitbox is melee-proximity,
 ## Projectile fires in a fixed spread) — see Player._find_skill_target().
@@ -71,3 +79,6 @@ enum CastVFXStyle {
 ## APPLY_AREA only.
 @export var zone_radius: float = 60.0
 @export var zone_lifetime: float = 9.0
+@export var zone_tags_overgrowth_link: bool = false
+@export var zone_shred_amount: float = 0.0
+@export var zone_shred_floor_ratio: float = 0.5

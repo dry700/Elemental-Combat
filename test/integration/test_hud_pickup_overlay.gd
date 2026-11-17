@@ -83,6 +83,62 @@ func test_skill_slot_renders_icon_and_cooldown_overlay_ratio():
 	assert_true(overlay.visible)
 	assert_almost_eq(overlay.size.y, box.size.y * 0.5, 0.1)
 
+func test_passive_pickup_shows_single_card_and_replaces_passive_slot():
+	var previous := SkillData.new()
+	previous.skill_name = "Current Passive"
+	previous.is_passive = true
+	previous.function = SkillData.Function.PASSIVE
+	player.passive_skill = previous
+	var passive_pickup := SkillPickup.new()
+	passive_pickup.skill = SkillData.new()
+	passive_pickup.skill.skill_name = "New Passive"
+	passive_pickup.skill.is_passive = true
+	passive_pickup.skill.function = SkillData.Function.PASSIVE
+	passive_pickup._on_body_entered(player)
+	add_child_autofree(passive_pickup)
+
+	Hud._open_overlay(passive_pickup, false)
+	Hud._update_overlay_visuals()
+
+	assert_eq(Hud._overlay_kind, Hud.OverlayKind.PASSIVE)
+	assert_false(Hud._overlay_row_2.visible, "passive pickup should only show one replace card")
+	assert_false(Hud._overlay_card_2.visible)
+	assert_true(Hud._overlay_card_1.visible)
+	Hud._confirm_overlay_selection()
+
+	assert_eq(player.passive_skill, passive_pickup.skill)
+	assert_false(Hud.is_overlay_active())
+
+func test_passive_hud_slot_has_marker_but_no_key_or_cooldown_overlay():
+	var passive := SkillData.new()
+	passive.skill_name = "Passive Test"
+	passive.is_passive = true
+	passive.function = SkillData.Function.PASSIVE
+	player.passive_skill = passive
+
+	Hud._update_skill_slots()
+
+	var marker := Hud._passive_box.find_child("PassiveMarker", false, false) as Label
+	assert_not_null(marker)
+	assert_eq(marker.text, "PASSIVE")
+	assert_null(Hud._passive_box.find_child("SkillCooldownOverlay", false, false))
+	assert_null(Hud._passive_box.find_child("SkillKeyLabel", false, false))
+
+func test_passive_pickup_prompt_does_not_show_active_skill_key_prompts():
+	var passive_pickup := SkillPickup.new()
+	passive_pickup.skill = SkillData.new()
+	passive_pickup.skill.is_passive = true
+	passive_pickup.skill.function = SkillData.Function.PASSIVE
+	add_child_autofree(passive_pickup)
+	Hud._active_skill_pickup = passive_pickup
+
+	Hud._update_pickup_prompts()
+
+	assert_true(Hud._passive_prompt.visible)
+	assert_false(Hud._skill_1_prompt.visible)
+	assert_false(Hud._skill_2_prompt.visible)
+	Hud._active_skill_pickup = null
+
 func test_close_overlay_does_not_equip_anything():
 	var original := player.weapon
 	Hud._open_overlay(pickup, true)

@@ -45,6 +45,8 @@ func _resolve_hit(hurtbox: Hurtbox) -> void:
 	hit_data.element = element
 	hit_data.charge = charge
 	hurtbox.take_hit(hit_data)
+	if not hurtbox.invulnerable and safe_attacker != null and safe_attacker.has_method("on_weapon_hit_landed"):
+		safe_attacker.call("on_weapon_hit_landed", hurtbox)
 	queue_free()
 
 

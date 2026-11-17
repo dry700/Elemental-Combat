@@ -21,6 +21,7 @@ var is_plunge: bool = false
 var plunge_intensity: float = 0.0
 var attack_origin: Vector2 = Vector2.ZERO
 var weapon_reach: float = 0.0
+var knockback_direction_override: Vector2 = Vector2.ZERO
 
 signal hit_landed(hurtbox: Hurtbox)
 
@@ -60,7 +61,9 @@ func _on_area_entered(area: Area2D) -> void:
 		return  # One hit per active window, even if overlap persists across frames.
 	_already_hit.append(hurtbox)
 
-	var direction := (hurtbox.global_position - global_position).normalized()
+	var direction := knockback_direction_override.normalized() \
+		if not knockback_direction_override.is_zero_approx() \
+		else (hurtbox.global_position - global_position).normalized()
 	if direction.is_zero_approx():
 		direction = Vector2.RIGHT
 

@@ -57,5 +57,7 @@ Save data is handled by `SaveManager` and includes meta-progression, run history
 - [Design.md](docs/Design.md) — the implementation source of truth
 - [AGENT_PLAN.md](AGENT_PLAN.md) — active checklist for phase work
 - [plan.md](plan.md) — current execution log and verified status
-- [plan-elemental_roguelike.md](plan-elemental_roguelike.md) — roadmap summary aligned with the current design contract
+- [plan-boss.md](plan-boss.md) — Boss Overhaul: Thổ Ngưu specification
+- [plan-skills.md](plan-skills.md) — Skills Rework specification (passive slot, Flame Dash ram, unique signatures)
+- [docs/plan-elemental_roguelike.md](docs/plan-elemental_roguelike.md) — roadmap summary aligned with the current design contract
 - [docs/P12_RUN_OPTIMIZATION_PLAN.md](docs/P12_RUN_OPTIMIZATION_PLAN.md) — run optimization and economy tuning specification

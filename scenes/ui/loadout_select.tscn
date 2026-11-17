@@ -36,7 +36,7 @@ horizontal_alignment = 1
 [node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 20
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="Weapon1" type="ScrollContainer" parent="MarginContainer/VBoxContainer/HBoxContainer"]
@@ -93,6 +93,20 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="MarginContainer/VBoxContainer/HBoxContainer/Skill2/VBoxContainer"]
 layout_mode = 2
 text = "Skill 2"
+horizontal_alignment = 1
+
+[node name="Passive" type="ScrollContainer" parent="MarginContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/VBoxContainer/HBoxContainer/Passive"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="MarginContainer/VBoxContainer/HBoxContainer/Passive/VBoxContainer"]
+layout_mode = 2
+text = "Passive (Optional)"
 horizontal_alignment = 1
 
 [node name="BottomRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]

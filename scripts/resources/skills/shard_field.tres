@@ -5,9 +5,11 @@
 [resource]
 script = ExtResource("1")
 skill_name = "Shard Field"
-description = "Create a field of metal shards around you that applies metal to enemies."
+description = "Create a metal shard field that applies metal and shreds enemy armor over time."
 element = &"kim"
 function = 4
 cooldown = 14.0
 zone_radius = 55.0
 zone_lifetime = 8.0
+zone_shred_amount = 0.5
+zone_shred_floor_ratio = 0.5

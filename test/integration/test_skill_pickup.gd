@@ -70,3 +70,32 @@ func test_contact_from_a_non_player_body_is_ignored():
 	pickup._on_body_entered(stranger)
 	assert_null(pickup._player_in_range)
 	assert_eq(player.skill_1, original)
+
+func test_passive_pickup_equips_only_the_passive_slot():
+	pickup.skill.is_passive = true
+	pickup.skill.function = SkillData.Function.PASSIVE
+	var active_skill := SkillData.new()
+	player.skill_1 = active_skill
+
+	assert_true(pickup._do_pickup(player, false))
+
+	assert_eq(player.passive_skill, pickup.skill)
+	assert_eq(player.skill_1, active_skill)
+	assert_null(player.skill_2)
+
+func test_passive_pickup_replaces_and_drops_the_previous_passive():
+	var previous := SkillData.new()
+	previous.skill_name = "Old Passive"
+	previous.is_passive = true
+	previous.function = SkillData.Function.PASSIVE
+	player.passive_skill = previous
+	pickup.skill.is_passive = true
+	pickup.skill.function = SkillData.Function.PASSIVE
+
+	assert_true(pickup._do_pickup(player, true))
+
+	assert_eq(player.passive_skill, pickup.skill)
+	var dropped_passives := get_children().filter(func(node):
+		return node is SkillPickup and node.skill == previous and node.slot == SkillPickup.Slot.PASSIVE
+	)
+	assert_eq(dropped_passives.size(), 1)

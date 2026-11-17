@@ -2,6 +2,7 @@ extends Node2D
 
 const ROCK_PROJECTILE_SCRIPT := preload("res://scripts/combat/boss_rock_projectile.gd")
 const SHOCKWAVE_PROJECTILE_SCRIPT := preload("res://scripts/combat/boss_shockwave_projectile.gd")
+const BOSS_DASH_SHADOW_SCRIPT := preload("res://scripts/combat/boss_dash_shadow.gd")
 
 enum AttackState {
 	READY,
@@ -17,6 +18,9 @@ const CHARGE_START_DISTANCE: float = 95.0
 const SHOCKWAVE_START_DISTANCE: float = 65.0
 const ROCK_TELEGRAPH_DURATION: float = 0.25
 const MISSED_CHARGE_RECOVERY: float = 0.45
+const CHARGE_TRAIL_LIFETIME_MSEC: int = 220
+const CHARGE_TRAIL_MAX_POINTS: int = 20
+const SHADOW_SPAWN_INTERVAL: float = 0.045
 
 var boss: Boss
 var stats: BossStats
@@ -33,6 +37,9 @@ var _charge_hitbox: Hitbox
 var _charge_lane: Line2D
 var _rock_aim_line: Line2D
 var _rock_aim_direction: Vector2 = Vector2.RIGHT
+var _charge_trail: Line2D
+var _charge_trail_samples: Array[Dictionary] = []
+var _shadow_spawn_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -56,6 +63,24 @@ func _ready() -> void:
 	_charge_lane.add_point(Vector2.ZERO)
 	_charge_lane.visible = false
 	add_child(_charge_lane)
+
+	_charge_trail = Line2D.new()
+	_charge_trail.name = "ChargeTrail"
+	_charge_trail.top_level = true
+	_charge_trail.position = Vector2.ZERO
+	_charge_trail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_charge_trail.width = 16.0
+	_charge_trail.joint_mode = Line2D.LINE_JOINT_ROUND
+	_charge_trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_charge_trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+
+	var taper := Curve.new()
+	taper.add_point(Vector2(0.0, 0.0))
+	taper.add_point(Vector2(1.0, 1.0))
+	_charge_trail.width_curve = taper
+	_charge_trail.visible = false
+	_charge_trail.add_to_group("boss_charge_trails")
+	add_child(_charge_trail)
 
 	_rock_aim_line = Line2D.new()
 	_rock_aim_line.name = "RockAimTrail"
@@ -89,6 +114,7 @@ func update(delta: float, player: Node2D) -> bool:
 			return true
 		AttackState.CHARGING:
 			boss.velocity.x = _charge_direction * stats.charge_speed
+			_update_charge_trail(delta)
 			return true
 		AttackState.ROCK_TELEGRAPH:
 			_state_timer -= delta
@@ -112,6 +138,9 @@ func update(delta: float, player: Node2D) -> bool:
 				return false
 			return true
 
+	if _state != AttackState.CHARGING and not _charge_trail_samples.is_empty():
+		_fade_charge_trail()
+
 	if boss.is_passive or boss.is_stunned or player == null:
 		return false
 
@@ -129,11 +158,13 @@ func after_move() -> void:
 	var travelled := absf(boss.global_position.x - _charge_start_x)
 	if boss.is_on_wall():
 		_charge_hitbox.disable()
+		_stop_charge_trail()
 		_state = AttackState.READY
 		boss.velocity.x = 0.0
 		boss.apply_stun(stats.charge_wall_stun_duration, stats.charge_stun_damage_multiplier)
 	elif travelled >= stats.charge_max_distance:
 		_charge_hitbox.disable()
+		_stop_charge_trail()
 		boss.velocity.x = 0.0
 		_begin_recovery(MISSED_CHARGE_RECOVERY)
 
@@ -145,6 +176,7 @@ func cancel_attack() -> void:
 		_charge_lane.visible = false
 	if _rock_aim_line != null:
 		_rock_aim_line.visible = false
+	_stop_charge_trail()
 	if boss != null:
 		boss.velocity.x = 0.0
 		boss.set_attack_telegraph(false)
@@ -201,6 +233,7 @@ func _begin_charge() -> void:
 	_charge_hitbox.element = boss.elemental.innate_element
 	_charge_hitbox.charge = stats.charge_innate_charge
 	_charge_hitbox.enable()
+	_start_charge_trail()
 
 
 func _start_rock(player: Node2D) -> void:
@@ -289,3 +322,102 @@ func _finish_recovery() -> void:
 	boss.set_attack_telegraph(false)
 	if boss.combat_ai != null and not boss.is_passive and not boss.is_stunned:
 		boss.combat_ai.can_chase = true
+
+
+func _start_charge_trail() -> void:
+	if _charge_trail == null or boss == null:
+		return
+	_charge_trail_samples.clear()
+	_charge_trail.clear_points()
+
+	var element := boss.elemental.innate_element if boss.elemental != null else Elements.NONE
+	var base_color: Color = ElementIndicator.ELEMENT_COLOR.get(element, Color(0.85, 0.65, 0.35))
+	var gradient := Gradient.new()
+	gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])
+	gradient.colors = PackedColorArray([
+		Color(base_color.r, base_color.g, base_color.b, 0.15),
+		Color(base_color.r, base_color.g, base_color.b, 0.35),
+		Color(base_color.r, base_color.g, base_color.b, 0.65),
+		Color(base_color.r, base_color.g, base_color.b, 0.90),
+	])
+	_charge_trail.gradient = gradient
+	_charge_trail.visible = true
+
+	var sample_pos := boss.global_position + Vector2(-_charge_direction * 4.0, 4.0)
+	_charge_trail_samples.append({
+		"pos": sample_pos,
+		"t": Time.get_ticks_msec(),
+	})
+	_charge_trail.add_point(sample_pos)
+
+	_shadow_spawn_timer = 0.0
+	_spawn_dash_shadow(base_color)
+
+
+func _update_charge_trail(delta: float) -> void:
+	if _charge_trail == null or boss == null:
+		return
+
+	var now := Time.get_ticks_msec()
+	var sample_pos := boss.global_position + Vector2(-_charge_direction * 4.0, 4.0)
+	_charge_trail_samples.append({
+		"pos": sample_pos,
+		"t": now,
+	})
+
+	while _charge_trail_samples.size() > CHARGE_TRAIL_MAX_POINTS:
+		_charge_trail_samples.pop_front()
+
+	while not _charge_trail_samples.is_empty() and (now - int(_charge_trail_samples[0]["t"])) > CHARGE_TRAIL_LIFETIME_MSEC:
+		_charge_trail_samples.pop_front()
+
+	_charge_trail.clear_points()
+	for sample in _charge_trail_samples:
+		_charge_trail.add_point(sample["pos"])
+
+	_shadow_spawn_timer -= delta
+	if _shadow_spawn_timer <= 0.0:
+		_shadow_spawn_timer += SHADOW_SPAWN_INTERVAL
+		var element := boss.elemental.innate_element if boss.elemental != null else Elements.NONE
+		var tint: Color = ElementIndicator.ELEMENT_COLOR.get(element, Color(0.85, 0.65, 0.35))
+		_spawn_dash_shadow(tint)
+
+
+func _fade_charge_trail() -> void:
+	if _charge_trail == null:
+		return
+	var now := Time.get_ticks_msec()
+	while not _charge_trail_samples.is_empty() and (now - int(_charge_trail_samples[0]["t"])) > CHARGE_TRAIL_LIFETIME_MSEC:
+		_charge_trail_samples.pop_front()
+
+	_charge_trail.clear_points()
+	for sample in _charge_trail_samples:
+		_charge_trail.add_point(sample["pos"])
+
+	if _charge_trail_samples.is_empty():
+		_charge_trail.visible = false
+
+
+func _stop_charge_trail() -> void:
+	_charge_trail_samples.clear()
+	if _charge_trail != null:
+		_charge_trail.clear_points()
+		_charge_trail.visible = false
+
+
+func _spawn_dash_shadow(tint: Color) -> void:
+	if boss == null or not is_instance_valid(boss):
+		return
+	var tree := boss.get_tree()
+	if tree == null:
+		return
+	var room_root: Node = tree.current_scene
+	if room_root == null:
+		room_root = boss.get_parent()
+	if room_root == null:
+		return
+
+	var shadow := BOSS_DASH_SHADOW_SCRIPT.new() as Node2D
+	room_root.add_child(shadow)
+	shadow.call("setup", boss, tint)

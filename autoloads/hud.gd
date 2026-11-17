@@ -7,8 +7,8 @@ extends CanvasLayer
 ## every scene automatically — test_arena, procedural runs, and
 ## hand-placed rooms alike — with nothing to wire up per-scene.
 ##
-## Shows, bottom-left to bottom-right: player HP, then the four A.4/A.5
-## equip slots (weapon 1, weapon 2, skill 1, skill 2). A boss name +
+## Shows, bottom-left to bottom-right: player HP, then the five equipment
+## slots (weapon 1, weapon 2, skill 1, skill 2, passive). A boss name +
 ## health bar appears top-centre only while a Boss is present in the
 ## scene, with a white tick mark on the bar at the boss's own
 ## phase_transition_health_ratio.
@@ -82,6 +82,10 @@ var _skill_1_prompt: Label
 var _skill_2_box: Control
 var _skill_2_label: Label
 var _skill_2_prompt: Label
+var _passive_box: Control
+var _passive_label: Label
+var _passive_prompt: Label
+var _passive_marker: Label
 
 var _player: Player
 var _boss: Boss
@@ -97,13 +101,16 @@ var _active_room_exit: RoomExit = null
 ## --- Pickup selection overlay state ---
 var _overlay_panel: Control
 var _overlay_title: Label
+var _overlay_ground_title: Label
+var _overlay_hint: Label
 var _overlay_card_1: PickupCard
 var _overlay_card_2: PickupCard
+var _overlay_row_2: Control
 var _ground_item_card: PickupCard
 var _ground_container_1: CenterContainer
 var _ground_container_2: CenterContainer
 
-enum OverlayKind { WEAPON, SKILL, RUNE }
+enum OverlayKind { WEAPON, SKILL, RUNE, PASSIVE }
 
 var _overlay_active: bool = false
 var _overlay_pickup: Node = null  ## A WeaponPickup, SkillPickup, or RunePickup
@@ -246,8 +253,27 @@ func _build_slots(root: Control) -> void:
 		_weapon_2_box = get_node("MarginContainer/EquipSlots/Weapon2"); _weapon_2_label = Label.new(); _weapon_2_prompt = Label.new()
 		_skill_1_box = get_node("MarginContainer/EquipSlots/Skill1"); _skill_1_label = Label.new(); _skill_1_prompt = Label.new()
 		_skill_2_box = get_node("MarginContainer/EquipSlots/Skill2"); _skill_2_label = Label.new(); _skill_2_prompt = Label.new()
+		_passive_box = get_node_or_null("MarginContainer/EquipSlots/PassiveSkill")
+		if _passive_box == null:
+			_passive_box = ColorRect.new()
+			_passive_box.name = "PassiveSkill"
+			_passive_box.custom_minimum_size = Vector2(32, 32)
+			_passive_box.color = SLOT_EMPTY_COLOR
+			get_node("MarginContainer/EquipSlots").add_child(_passive_box)
+		_passive_label = Label.new()
+		_passive_prompt = Label.new()
+		_passive_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_passive_prompt.text = "F Pick up"
+		_passive_prompt.position = Vector2(0, -18 * UI_SCALE)
+		_passive_prompt.size = Vector2(32, 16 * UI_SCALE)
+		_passive_prompt.add_theme_font_size_override("font_size", int(13 * UI_SCALE))
+		_passive_prompt.add_theme_color_override("font_color", PROMPT_TEXT_COLOR)
+		_passive_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+		_passive_prompt.add_theme_constant_override("outline_size", 3)
+		_passive_prompt.visible = false
+		_passive_box.add_child(_passive_prompt)
 		return
-	var total_width := SLOT_SIZE * 4 + SLOT_SEPARATION * 3
+	var total_width := SLOT_SIZE * 5 + SLOT_SEPARATION * 4
 	var container := HBoxContainer.new()
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -264,6 +290,9 @@ func _build_slots(root: Control) -> void:
 	_skill_1_box = s1[0]; _skill_1_label = s1[1]; _skill_1_prompt = s1[2]
 	var s2 := _make_slot(container, "E")
 	_skill_2_box = s2[0]; _skill_2_label = s2[1]; _skill_2_prompt = s2[2]
+	var passive := _make_slot(container, "")
+	_passive_box = passive[0]; _passive_label = passive[1]; _passive_prompt = passive[2]
+	_passive_prompt.text = "F Pick up"
 
 
 func _make_slot(parent: Control, prompt_text: String) -> Array:
@@ -374,12 +403,12 @@ func _build_overlay(root: Control) -> void:
 	header_hbox.add_theme_constant_override("separation", int(20 * UI_SCALE))
 	main_vbox.add_child(header_hbox)
 	
-	var ground_label := Label.new()
-	ground_label.text = "On Ground"
-	ground_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ground_label.custom_minimum_size = Vector2(260, 0)
-	ground_label.add_theme_font_size_override("font_size", 18)
-	header_hbox.add_child(ground_label)
+	_overlay_ground_title = Label.new()
+	_overlay_ground_title.text = "On Ground"
+	_overlay_ground_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_ground_title.custom_minimum_size = Vector2(260, 0)
+	_overlay_ground_title.add_theme_font_size_override("font_size", 18)
+	header_hbox.add_child(_overlay_ground_title)
 	
 	_overlay_title = Label.new()
 	_overlay_title.text = "Current Loadout"
@@ -400,28 +429,28 @@ func _build_overlay(root: Control) -> void:
 	
 	_overlay_card_1 = _make_overlay_option(row1, true)
 	
-	var row2 := HBoxContainer.new()
-	row2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row2.add_theme_constant_override("separation", int(20 * UI_SCALE))
-	main_vbox.add_child(row2)
+	_overlay_row_2 = HBoxContainer.new()
+	_overlay_row_2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay_row_2.add_theme_constant_override("separation", int(20 * UI_SCALE))
+	main_vbox.add_child(_overlay_row_2)
 	
 	_ground_container_2 = CenterContainer.new()
 	_ground_container_2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ground_container_2.custom_minimum_size = Vector2(260, 48)
-	row2.add_child(_ground_container_2)
+	_overlay_row_2.add_child(_ground_container_2)
 	
-	_overlay_card_2 = _make_overlay_option(row2, false)
+	_overlay_card_2 = _make_overlay_option(_overlay_row_2, false)
 	
 	_ground_item_card = preload("res://scenes/ui/swap_card.tscn").instantiate()
 	_ground_item_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ground_container_1.add_child(_ground_item_card)
 	
-	var hint := Label.new()
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.text = "Click / \u2191\u2193 to preview  \u00b7  Click again / F to confirm  \u00b7  Esc to cancel"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 14)
-	main_vbox.add_child(hint)
+	_overlay_hint = Label.new()
+	_overlay_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay_hint.text = "Click / \u2191\u2193 to preview  \u00b7  Click again / F to confirm  \u00b7  Esc to cancel"
+	_overlay_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_hint.add_theme_font_size_override("font_size", 14)
+	main_vbox.add_child(_overlay_hint)
 	
 	_inspect_pane = preload("res://scenes/ui/swap_card.tscn").instantiate()
 	_inspect_pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -751,6 +780,57 @@ func _update_weapon_slots() -> void:
 func _update_skill_slots() -> void:
 	_fill_skill_slot(_skill_1_box, _skill_1_label, _player.skill_1 if _player != null else null)
 	_fill_skill_slot(_skill_2_box, _skill_2_label, _player.skill_2 if _player != null else null)
+	_fill_passive_slot(_passive_box, _passive_label, _player.passive_skill if _player != null else null)
+
+
+func _fill_passive_slot(box: Control, label: Label, skill: SkillData) -> void:
+	if box == null:
+		return
+	if label.get_parent() != box:
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", int(18 * UI_SCALE))
+		box.add_child(label)
+	var tex_rect := box.find_child("PassiveSkillIcon", false, false) as TextureRect
+	if tex_rect == null:
+		tex_rect = TextureRect.new()
+		tex_rect.name = "PassiveSkillIcon"
+		tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(tex_rect)
+	var marker := box.find_child("PassiveMarker", false, false) as Label
+	if marker == null:
+		marker = Label.new()
+		marker.name = "PassiveMarker"
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.anchor_left = 0.0
+		marker.anchor_right = 1.0
+		marker.anchor_top = 1.0
+		marker.anchor_bottom = 1.0
+		marker.offset_top = -9.0
+		marker.offset_bottom = 0.0
+		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		marker.text = "PASSIVE"
+		marker.add_theme_font_size_override("font_size", int(14 * UI_SCALE))
+		marker.add_theme_color_override("font_color", Color.WHITE)
+		marker.add_theme_color_override("font_outline_color", Color.BLACK)
+		marker.add_theme_constant_override("outline_size", 2)
+		box.add_child(marker)
+	if skill == null:
+		if box is ColorRect:
+			box.color = SLOT_EMPTY_COLOR
+		label.text = ""
+		tex_rect.texture = null
+		return
+	if box is ColorRect:
+		box.color = ElementIndicator.ELEMENT_COLOR.get(skill.element, SLOT_EMPTY_COLOR)
+	tex_rect.texture = skill.icon
+	label.text = "" if skill.icon != null else skill.skill_name.substr(0, 1)
 
 
 func _fill_weapon_slot(box: Control, label: Label, weapon: WeaponStats) -> void:
@@ -865,8 +945,11 @@ func _fill_skill_slot(box: Control, label: Label, skill: SkillData) -> void:
 func _update_pickup_prompts() -> void:
 	_weapon_1_prompt.visible = _active_weapon_pickup != null and not _overlay_active
 	_weapon_2_prompt.visible = _active_weapon_pickup != null and not _overlay_active
-	_skill_1_prompt.visible = _active_skill_pickup != null and not _overlay_active
-	_skill_2_prompt.visible = _active_skill_pickup != null and not _overlay_active
+	var active_skill_pickup := _active_skill_pickup != null and not _active_skill_pickup.is_passive_skill()
+	_skill_1_prompt.visible = active_skill_pickup and not _overlay_active
+	_skill_2_prompt.visible = active_skill_pickup and not _overlay_active
+	_passive_prompt.visible = _active_skill_pickup != null \
+			and _active_skill_pickup.is_passive_skill() and not _overlay_active
 
 
 ## --- Pickup selection overlay ---
@@ -915,12 +998,12 @@ func _handle_pickup_overlay_input() -> void:
 								pickup.call("_do_pickup", _player, false)
 								auto_equip = true
 					elif pickup == _active_skill_pickup:
-						if _player.skill_1 == null:
-							pickup.call("_do_pickup", _player, true)
-							auto_equip = true
-						elif _player.skill_2 == null:
-							pickup.call("_do_pickup", _player, false)
-							auto_equip = true
+						if pickup.is_passive_skill() and _player.passive_skill == null:
+							auto_equip = bool(pickup.call("_do_pickup", _player, true))
+						elif not pickup.is_passive_skill() and _player.skill_1 == null:
+							auto_equip = bool(pickup.call("_do_pickup", _player, true))
+						elif not pickup.is_passive_skill() and _player.skill_2 == null:
+							auto_equip = bool(pickup.call("_do_pickup", _player, false))
 					else:
 						var rpickup := pickup as RunePickup
 						if rpickup != null and rpickup._can_direct_equip(_player):
@@ -965,13 +1048,13 @@ func _handle_pickup_overlay_input() -> void:
 		_overlay_selected_primary = true
 		_update_overlay_visuals()
 	elif Input.is_action_just_pressed("menu_down"):
-		_overlay_selected_primary = false
+		_overlay_selected_primary = _overlay_kind == OverlayKind.PASSIVE
 		_update_overlay_visuals()
 	elif Input.is_action_just_pressed("equip_slot_1"):
 		_overlay_selected_primary = true
 		_confirm_overlay_selection()
 	elif Input.is_action_just_pressed("equip_slot_2"):
-		_overlay_selected_primary = false
+		_overlay_selected_primary = _overlay_kind == OverlayKind.PASSIVE
 		_confirm_overlay_selection()
 	elif Input.is_action_just_pressed("pickup"):
 		_confirm_overlay_selection()
@@ -990,7 +1073,7 @@ func _can_open_overlay() -> bool:
 
 ## Mouse path — a click on either option selects it, a second click confirms.
 func _on_overlay_option_gui_input(event: InputEvent, is_primary: bool) -> void:
-	if not _overlay_active:
+	if not _overlay_active or (_overlay_kind == OverlayKind.PASSIVE and not is_primary):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _overlay_selected_primary == is_primary:
@@ -1256,6 +1339,8 @@ func _roll_shop_offers(category: int) -> Array[Dictionary]:
 			for held in [_player.skill_1, _player.skill_2]:
 				if held != null and not held.resource_path.is_empty():
 					held_paths.append(held.resource_path)
+			if _player.passive_skill != null and not _player.passive_skill.resource_path.is_empty():
+				held_paths.append(_player.passive_skill.resource_path)
 		var candidates: Array[SkillData] = []
 		for path in paths:
 			if held_paths.has(path):
@@ -1696,15 +1781,22 @@ func _open_overlay(pickup: Node, is_weapon: bool) -> void:
 		_upgrade_panel.visible = false
 	if pickup is RunePickup:
 		_overlay_kind = OverlayKind.RUNE
+	elif pickup is SkillPickup and (pickup as SkillPickup).is_passive_skill():
+		_overlay_kind = OverlayKind.PASSIVE
 	else:
 		_overlay_kind = OverlayKind.WEAPON if is_weapon else OverlayKind.SKILL
-	_overlay_selected_primary = pickup.call("_default_target_is_primary", _player) if _player != null else true
+	_overlay_selected_primary = true if _overlay_kind == OverlayKind.PASSIVE else (
+			pickup.call("_default_target_is_primary", _player) if _player != null else true)
 
 
 func _close_overlay() -> void:
 	_overlay_active = false
 	_overlay_pickup = null
 	_pending_shop_offer = {}
+	if _overlay_row_2 != null:
+		_overlay_row_2.visible = true
+	if _overlay_card_2 != null:
+		_overlay_card_2.visible = true
 	if _upgrade_panel != null:
 		_upgrade_panel.visible = _upgrade_menu_active
 
@@ -1716,9 +1808,15 @@ func _confirm_overlay_selection() -> void:
 	if _overlay_pickup is WeaponPickup \
 			and _player.would_duplicate_weapon(_overlay_selected_primary, _overlay_pickup.weapon):
 		return
-	if _overlay_pickup is SkillPickup \
-			and _player.would_duplicate_skill(_overlay_selected_primary, _overlay_pickup.skill):
-		return
+	if _overlay_pickup is SkillPickup:
+		var skill_pickup := _overlay_pickup as SkillPickup
+		if skill_pickup.is_passive_skill() and _player.is_passive_skill_equipped(skill_pickup.skill):
+			return
+		var duplicate := _player.would_duplicate_passive_skill(skill_pickup.skill) \
+				if skill_pickup.is_passive_skill() \
+				else _player.would_duplicate_skill(_overlay_selected_primary, skill_pickup.skill)
+		if duplicate:
+			return
 	var is_shop_weapon: bool = _overlay_pickup.get_script() == SHOP_WEAPON_PICKUP_SCRIPT
 	var is_shop_skill: bool = _overlay_pickup.get_script() == SHOP_SKILL_PICKUP_SCRIPT
 	var is_shop_rune: bool = _overlay_pickup.get_script() == SHOP_RUNE_PICKUP_SCRIPT
@@ -1745,6 +1843,13 @@ func _update_overlay_visuals() -> void:
 	_overlay_panel.visible = _overlay_active
 	if not _overlay_active:
 		return
+	var is_passive := _overlay_kind == OverlayKind.PASSIVE
+	_overlay_row_2.visible = not is_passive
+	_overlay_card_2.visible = not is_passive
+	_overlay_ground_title.text = "Passive Pickup" if is_passive else "On Ground"
+	_overlay_title.text = "Passive Slot" if is_passive else "Current Loadout"
+	_overlay_hint.text = "Click / F to replace  \u00b7  Esc to cancel" if is_passive \
+			else "Click / \u2191\u2193 to preview  \u00b7  Click again / F to confirm  \u00b7  Esc to cancel"
 
 	if _overlay_kind == OverlayKind.WEAPON:
 		var weapon: WeaponStats = _overlay_pickup.get("weapon")
@@ -1768,6 +1873,11 @@ func _update_overlay_visuals() -> void:
 		if _player != null:
 			_overlay_card_1.set_skill(_player.skill_1, null)
 			_overlay_card_2.set_skill(_player.skill_2, null)
+	elif _overlay_kind == OverlayKind.PASSIVE:
+		var skill: SkillData = _overlay_pickup.get("skill")
+		_ground_item_card.set_skill(skill, null)
+		if _player != null:
+			_overlay_card_1.set_skill(_player.passive_skill, null)
 
 	if _ground_item_card.get_parent() != null:
 		var target_container = _ground_container_1 if _overlay_selected_primary else _ground_container_2

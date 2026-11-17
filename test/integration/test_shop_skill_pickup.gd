@@ -45,3 +45,15 @@ func test_duplicate_shop_skill_is_blocked_without_spending_qi() -> void:
 	assert_false(pickup._do_pickup(player, false))
 	assert_null(player.skill_2)
 	assert_eq(UpgradeManager.qi, 60.0)
+
+func test_duplicate_passive_shop_skill_is_blocked_without_spending_qi() -> void:
+	var passive := SkillData.new()
+	passive.is_passive = true
+	passive.function = SkillData.Function.PASSIVE
+	player.passive_skill = passive
+	pickup.skill = passive
+	UpgradeManager.award_qi(60.0)
+
+	assert_false(pickup._do_pickup(player, true))
+	assert_eq(player.passive_skill, passive)
+	assert_eq(UpgradeManager.qi, 60.0)

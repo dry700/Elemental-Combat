@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1")
 skill_name = "Overgrowth Snare"
-description = "Create a wooden snare zone that applies wood to enemies inside it."
+description = "Create a wooden snare zone that applies wood and links enemies for Wildfire."
 element = &"moc"
 function = 4
 cooldown = 14.0
 zone_radius = 70.0
+zone_tags_overgrowth_link = true

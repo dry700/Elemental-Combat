@@ -133,6 +133,12 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
+[node name="PassiveSkill" type="ColorRect" parent="MarginContainer/EquipSlots"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.2, 0.2, 0.2, 0.8)
+
 [node name="BossUI" type="VBoxContainer" parent="MarginContainer" unique_id=2043163611]
 visible = false
 layout_mode = 2

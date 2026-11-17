@@ -26,6 +26,8 @@ func after_each() -> void:
 		projectile.queue_free()
 	for spark in get_tree().get_nodes_in_group("boss_shockwave_sparks"):
 		spark.queue_free()
+	for shadow in get_tree().get_nodes_in_group("boss_dash_shadows"):
+		shadow.queue_free()
 	await get_tree().process_frame
 
 
@@ -148,6 +150,36 @@ func test_charge_hitbox_is_low_and_enabled_after_telegraph() -> void:
 	assert_eq(charge_hitbox.weapon_weight, &"heavy")
 	assert_eq(charge_hitbox.element, Elements.THO)
 	assert_eq(charge_hitbox.charge, 2)
+
+	var charge_trail := controller.get("_charge_trail") as Line2D
+	assert_not_null(charge_trail)
+	assert_true(charge_trail.visible)
+	assert_gt(charge_trail.get_point_count(), 0)
+	var shadows := get_tree().get_nodes_in_group("boss_dash_shadows")
+	assert_gt(shadows.size(), 0)
+
+
+func test_charge_trail_reflects_phase_element_and_stops_on_cancel() -> void:
+	boss._enter_phase_2()  # shifts to hoa
+	player.global_position = boss.global_position + Vector2(150.0, 0.0)
+	var controller: Node = boss.attack_controller
+	controller.call("_start_charge")
+	controller.call("update", 1.0, player)  # begins charge
+	controller.call("update", 0.016, player)
+
+	var charge_trail := controller.get("_charge_trail") as Line2D
+	assert_not_null(charge_trail)
+	assert_true(charge_trail.visible)
+	assert_not_null(charge_trail.gradient)
+	var expected_color: Color = ElementIndicator.ELEMENT_COLOR[Elements.HOA]
+	var trail_color: Color = charge_trail.gradient.colors[3]
+	assert_almost_eq(trail_color.r, expected_color.r, 0.05)
+	assert_almost_eq(trail_color.g, expected_color.g, 0.05)
+
+	# Cancel attack stops trail
+	controller.call("cancel_attack")
+	assert_false(charge_trail.visible)
+	assert_eq(charge_trail.get_point_count(), 0)
 
 
 func test_charge_hits_arena_wall_and_stuns_boss() -> void:

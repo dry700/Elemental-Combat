@@ -74,7 +74,7 @@ changes needed there for the Final Report beyond good writing.
 | Boss | `scripts/resources/enemies/boss_stats.gd`, `scenes/enemies/boss.gd`, `scenes/enemies/boss_attack_controller.gd`, `scripts/combat/boss_*_projectile.gd` | Thổ Ngưu phases, crowd waves, specials, and passive windows |
 | Rooms/run | `scripts/world/{room_controller,enemy_spawn_point,room_exit}.gd`, `scenes/world/rooms/boss_room.gd`, room-chunk builder, `autoloads/run_manager.gd` | Chunk composition, boss-wave direction, room lifecycle, run sequencing, autosave hook |
 | Save data | `autoloads/save_manager.gd` | Meta-progression, run history, mid-run resume including procedural map layout — local JSON |
-| HUD | `autoloads/hud.gd`, `assets/ui/hud_theme.tres` | HP/boss bar with wave ticks and passive countdown, equip slots, pickup swap chooser (§8.1) — code-built, no `.tscn` |
+| HUD | `autoloads/hud.gd`, `scenes/ui/custom_hud.tscn`, `assets/ui/hud_theme.tres` | HP/boss bar with wave ticks and passive countdown, active/passive equip slots, pickup swap chooser (§8.1) |
 | Pickups | `scripts/items/{weapon_pickup,skill_pickup,rune_pickup}.gd` | Proximity tracking + in-world prompt only; all chooser input lives on `Hud` |
 | Runes | `scripts/resources/runes/{rune_data,rune_modifier_def,rune_roller}.gd` | Rolled runes, modifier catalogue, save serialization (§16) |
 | Fonts | `assets/fonts/madspixel.ttf` | The one UI font, applied via `hud_theme.tres` + project default (§8.2) |
@@ -419,6 +419,17 @@ The roster has three skills per element, with Maid's Guard adding a fourth
 Earth skill. The other newer skills are Ember Burst and Flame Dash (Fire),
 Undertow and Tide Step (Water), Thorn Volley and Barkskin (Wood), Throwing
 Blades and Shard Field (Metal), and Seismic Slam and Earthen Bulwark (Earth).
+Barkskin and Throwing Blades are passive-only: Barkskin adds 5 armor through
+damage mitigation while equipped, while weapon hits with Throwing Blades
+shred 0.5 armor down to half the target's base armor. The shred applies to
+melee and arrows, not skill projectiles; other shred effects can still pass
+that floor. Flame Dash is a Hỏa ram: it hits once with 14 damage and 300
+forward knockback, resolves through the ordinary hit/reaction pipeline, and
+ends early on the first enemy hit. Its short invulnerability window is shorter
+than Tide Step's, and an early stop preserves the Dodge Perfect Hit window.
+Overgrowth Snare zones tag enemies for the existing Wildfire Link chain.
+Shard Field zones shred 0.5 armor per tick down to half the enemy's base
+armor; ordinary reaction zones do not gain either skill-specific effect.
 The shop stocks one random skill for 60 Qi;
 elemental spirits have an 8% matching-element drop chance, and bosses drop
 one guaranteed skill matching either phase element.
@@ -1020,6 +1031,11 @@ Skill slots show their resource icon or a name initial, Q/E labels, and a
 cooldown fill driven by `Player.get_skill_cooldown_ratio()`. Skill pickup
 cards render the resource description and icon; absent icons use the
 existing shape/initial fallback.
+The passive slot shows its icon or name initial with a `PASSIVE` marker; it
+has no cast-key label or cooldown overlay. Passive pickups equip directly
+when the slot is empty and otherwise use a single-card replace chooser.
+The debug playtest panel has separate active and passive selectors and an
+explicit passive-slot equip action.
 
 `InputSetup` (autoload) defines every input action in code
 (`InputMap.add_action`), not via Project Settings, specifically so a
@@ -1046,7 +1062,8 @@ stays open and reports the failure.
 
 ### 8.1 Pickup Swap HUD
 
-Replaces the single-key "F opens the overlay" flow. Keyboard only.
+Replaces the single-key "F opens the overlay" flow. Keyboard and mouse are
+supported.
 
 **Flow**
 - **In world (mockup Stage 1):** small prompt above the pickup, no cards.
@@ -1060,6 +1077,8 @@ Replaces the single-key "F opens the overlay" flow. Keyboard only.
 - The highlighted slot's card sits beside the ground card ("ON GROUND"); the
   other slot's card is shown dimmed. Toggle with W/S or ↑/↓, confirm with F,
   1/2 picks and confirms, mouse click picks and confirms, Esc cancels.
+- Passive pickups show one current passive card and the ground card; there is
+  no active-skill slot choice in that replace flow.
 - **Hidden, not dimmed:** a slot that would create a duplicate weapon (§15.4)
   is not drawn, so the chooser can show a single pre-highlighted option. Rune
   overlays never offer an empty weapon slot.
@@ -1413,6 +1432,9 @@ const STARTING_SKILL_PATHS: Array[String] = [
 
 Same pool-building shape as weapons: starting five +
 `SaveManager.get_unlocked_skill_paths()`, deduped.
+Passive resources are filtered out of the active-skill pool and shown
+in a separate optional passive column. That column offers "None" and
+only lists unlocked passive skills.
 
 Both slots draw from the **identical** pool (starting five +
 `SaveManager.get_unlocked_weapon_paths()`, deduped) — chosen
@@ -1423,10 +1445,10 @@ independently per slot, matching the diagram exactly.
 `scenes/ui/loadout_select.tscn` + `scripts/ui/loadout_select.gd`, root
 `Control`. Authored `.tscn` (not code-built like `Hud`) — same
 reasoning as Tutorial Room: this exists once, isn't reused across every
-scene, doesn't need `Hud`'s reusability shape. Four `VBoxContainer` columns now, not two — Weapon 1, Weapon 2,
-Skill 1, Skill 2 — each populated the same way (one clickable row per
-pool entry). **Validation differs by pair, not identical across all
-four:** the weapon columns impose no cross-check at all (duplicate
+scene, doesn't need `Hud`'s reusability shape. Five `VBoxContainer` columns now, not two — Weapon 1, Weapon 2,
+Skill 1, Skill 2, and optional Passive — each populated with a clickable row per
+pool entry. **Validation differs by selector, not identical across all
+five:** the weapon columns impose no cross-check at all (duplicate
 picks allowed, confirmed harmless — no shared state between
 `weapon`/`secondary_weapon`). The skill columns **do** cross-check —
 "Start Run" stays disabled if `skill_1`'s pick == `skill_2`'s pick,
@@ -1442,16 +1464,18 @@ pick (compared by `resource_path`, matching how `SaveManager` already
 tracks weapons/skills throughout — not object identity, since Godot
 caches loaded resources and two `load()` calls to the same path can
 return the same instance). Same inline-message pattern as the skill
-check.
+check. The passive column accepts only passive `SkillData` resources;
+its "None" choice clears the optional passive slot.
 
 ### 15.3 Hand-off — reuses `RunManager`, no new autoload
 
 ```gdscript
-# RunManager — four pending fields now, not two
+# RunManager — five pending fields now, not two
 var pending_weapon_path: String = ""
 var pending_secondary_weapon_path: String = ""
 var pending_skill_1_path: String = ""
 var pending_skill_2_path: String = ""
+var pending_passive_path: String = ""
 
 func consume_pending_loadout(player: Player) -> void:
 	if pending_weapon_path != "":
@@ -1470,15 +1494,20 @@ func consume_pending_loadout(player: Player) -> void:
         var s2 := load(pending_skill_2_path) as SkillData
         if s2 != null:
             player.skill_2 = s2
+	if pending_passive_path != "":
+        var passive := load(pending_passive_path) as SkillData
+        if passive != null and (passive.is_passive or passive.function == SkillData.Function.PASSIVE):
+            player.passive_skill = passive
 	pending_weapon_path = ""
 	pending_secondary_weapon_path = ""
 	pending_skill_1_path = ""
 	pending_skill_2_path = ""
+	pending_passive_path = ""
 ```
 
 `procedural_run.gd._ready()` is unchanged from the earlier draft — same
 single `RunManager.consume_pending_loadout(player)` call before
-`start_run()` now hands off all four, not two. Same resume-safety
+`start_run()` now hands off all five, not two. Same resume-safety
 reasoning holds: a resumed run's later `apply_save_state()` still wins
 over anything pending, unchanged.
 Order matters: calling this *before* `start_run()` means a resumed

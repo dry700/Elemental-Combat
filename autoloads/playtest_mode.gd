@@ -20,6 +20,7 @@ var _panel: PanelContainer
 var _invincibility_button: Button
 var _teleport_target: OptionButton
 var _skill_target: OptionButton
+var _passive_target: OptionButton
 var _reaction_target: OptionButton
 var _status: Label
 var _invincibility_enabled: bool = false
@@ -106,12 +107,28 @@ func _build_panel() -> void:
 		if skill == null:
 			push_error("PlaytestMode: could not load skill resource %s" % skill_path)
 			continue
-		_skill_target.add_item(skill.skill_name)
-		_skill_target.set_item_metadata(_skill_target.item_count - 1, skill_path)
+		if skill.is_passive or skill.function == SkillData.Function.PASSIVE:
+			continue
+		_add_skill_option(_skill_target, skill, skill_path)
 	content.add_child(_skill_target)
 	_add_button(content, "Equip Q Skill", _on_equip_primary_skill_pressed)
 	_add_button(content, "Equip E Skill", _on_equip_secondary_skill_pressed)
 	_add_button(content, "Charge Energy Skills", _on_charge_energy_skills_pressed)
+
+	var passive_label := Label.new()
+	passive_label.text = "Passive skill"
+	content.add_child(passive_label)
+	_passive_target = OptionButton.new()
+	for skill_path in SKILL_POOL_SCRIPT.SKILL_PATHS:
+		var skill := load(skill_path) as SkillData
+		if skill == null:
+			push_error("PlaytestMode: could not load skill resource %s" % skill_path)
+			continue
+		if not skill.is_passive and skill.function != SkillData.Function.PASSIVE:
+			continue
+		_add_skill_option(_passive_target, skill, skill_path)
+	content.add_child(_passive_target)
+	_add_button(content, "Equip Passive Skill", _on_equip_passive_skill_pressed)
 
 	var stat_row := HBoxContainer.new()
 	content.add_child(stat_row)
@@ -123,6 +140,7 @@ func _build_panel() -> void:
 	for reaction in REACTIONS:
 		_reaction_target.add_item(reaction["name"])
 	content.add_child(_reaction_target)
+
 	var sinh_row := HBoxContainer.new()
 	content.add_child(sinh_row)
 	_add_button(sinh_row, "Sinh R1", _on_buy_sinh_rank1_pressed)
@@ -135,8 +153,13 @@ func _build_panel() -> void:
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.text = "F12 closes. Select a skill, equip it to Q/E, then cast. Charge Energy Skills fills equipped meters; +1000 Qi helps test shops."
+	_status.text = "F12 closes. Equip active skills to Q/E or a passive to the passive slot. Charge Energy Skills fills equipped meters; +1000 Qi helps test shops."
 	content.add_child(_status)
+
+
+func _add_skill_option(target: OptionButton, skill: SkillData, skill_path: String) -> void:
+	target.add_item(skill.skill_name)
+	target.set_item_metadata(target.item_count - 1, skill_path)
 
 
 func _add_button(parent: Control, text: String, callback: Callable) -> Button:
@@ -197,6 +220,10 @@ func _on_equip_secondary_skill_pressed() -> void:
 	_equip_selected_skill(false)
 
 
+func _on_equip_passive_skill_pressed() -> void:
+	_equip_selected_passive_skill()
+
+
 func _on_charge_energy_skills_pressed() -> void:
 	var player := _get_live_player()
 	if player == null:
@@ -226,6 +253,13 @@ func _equip_selected_skill(is_primary: bool) -> void:
 		push_error("PlaytestMode: selected skill resource could not be loaded: %s" % skill_path)
 		_set_status("Could not load selected skill.")
 		return
+	_equip_active_skill(player, skill, is_primary)
+
+
+func _equip_active_skill(player: Player, skill: SkillData, is_primary: bool) -> void:
+	if skill.is_passive or skill.function == SkillData.Function.PASSIVE:
+		_set_status("Passives can only be equipped in the passive slot.")
+		return
 	if player.would_duplicate_skill(is_primary, skill):
 		_set_status("%s is already equipped in the other slot." % skill.skill_name)
 		return
@@ -241,6 +275,37 @@ func _equip_selected_skill(is_primary: bool) -> void:
 	_set_status("Equipped %s to %s. Close the panel and cast with %s." % [
 		skill.skill_name, slot_key, slot_key,
 	])
+
+
+func _equip_selected_passive_skill() -> void:
+	var player := _get_live_player()
+	if player == null or _passive_target == null or _passive_target.item_count == 0:
+		_set_status("No passive skills are available.")
+		return
+	var skill_path := str(_passive_target.get_item_metadata(_passive_target.selected))
+	var skill := load(skill_path) as SkillData
+	if skill == null:
+		push_error("PlaytestMode: selected passive resource could not be loaded: %s" % skill_path)
+		_set_status("Could not load selected passive skill.")
+		return
+	if not skill.is_passive and skill.function != SkillData.Function.PASSIVE:
+		_set_status("Only passive skills can be equipped in the passive slot.")
+		return
+	_equip_passive_skill(player, skill)
+
+
+func _equip_passive_skill(player: Player, skill: SkillData) -> void:
+	if skill == null or (not skill.is_passive and skill.function != SkillData.Function.PASSIVE):
+		_set_status("Only passive skills can be equipped in the passive slot.")
+		return
+	if player.is_passive_skill_equipped(skill):
+		_set_status("%s is already equipped in the passive slot." % skill.skill_name)
+		return
+	if player.would_duplicate_passive_skill(skill):
+		_set_status("%s is already equipped in an active slot." % skill.skill_name)
+		return
+	player.swap_passive_skill(skill)
+	_set_status("Equipped %s in the passive slot." % skill.skill_name)
 
 
 func _on_buy_vitality_pressed() -> void:

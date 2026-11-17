@@ -10,7 +10,7 @@ extends Area2D
 ## more useful here than a slot index, and the shape difference means
 ## the two pickup types read apart at a glance in the world.
 
-enum Slot { PRIMARY, SECONDARY }
+enum Slot { PRIMARY, SECONDARY, PASSIVE }
 const SkillPoolScript := preload("res://scripts/resources/skills/skill_pool.gd")
 
 static func spawn_drop(parent: Node, position: Vector2, element: StringName, chance: float = 1.0) -> SkillPickup:
@@ -70,6 +70,8 @@ func _on_body_exited(body: Node2D) -> void:
 
 
 func _default_target_is_primary(player: Player) -> bool:
+	if is_passive_skill():
+		return true
 	if player.skill_1 == null:
 		return true
 	if player.skill_2 == null:
@@ -77,24 +79,38 @@ func _default_target_is_primary(player: Player) -> bool:
 	return slot == Slot.PRIMARY
 
 
+func is_passive_skill() -> bool:
+	return skill != null and (skill.is_passive or skill.function == SkillData.Function.PASSIVE)
+
+
 func _do_pickup(player: Player, is_primary: bool) -> bool:
-	if player == null or skill == null or player.would_duplicate_skill(is_primary, skill):
+	if player == null or skill == null:
 		return false
+	if is_passive_skill():
+		if player.would_duplicate_passive_skill(skill) or player.is_passive_skill_equipped(skill):
+			return false
+		var old_passive := player.swap_passive_skill(skill)
+		if old_passive != null:
+			_spawn_dropped(old_passive, Slot.PASSIVE)
+	else:
+		if player.would_duplicate_skill(is_primary, skill):
+			return false
+		var target_slot := Slot.PRIMARY if is_primary else Slot.SECONDARY
+		var previous := player.swap_skill(is_primary, skill)
+		if previous != null:
+			_spawn_dropped(previous, target_slot)
 	_picked_up = true
-	var previous := player.swap_skill(is_primary, skill)
-	if previous != null:
-		_spawn_dropped(previous, is_primary)
 	queue_free()
 	return true
 
 
-func _spawn_dropped(old_skill: SkillData, from_slot_primary: bool) -> void:
+func _spawn_dropped(old_skill: SkillData, slot_to_preserve: Slot) -> void:
 	var scene_root := get_parent()
 	if scene_root == null:
 		return
 	var dropped := SkillPickup.new()
 	dropped.skill = old_skill
-	dropped.slot = Slot.PRIMARY if from_slot_primary else Slot.SECONDARY
+	dropped.slot = slot_to_preserve
 	dropped.global_position = global_position
 	scene_root.add_child(dropped)
 
@@ -106,8 +122,11 @@ func _draw() -> void:
 	else:
 		draw_circle(Vector2.ZERO, RADIUS, color)
 		draw_arc(Vector2.ZERO, RADIUS, 0, TAU, 24, Color.BLACK, 1.5)
-		var label := "Q" if slot == Slot.PRIMARY else "E"
-		draw_string(ThemeDB.fallback_font, Vector2(-4, 5), label, HORIZONTAL_ALIGNMENT_CENTER, -1, 14, Color.BLACK)
+		var is_passive := slot == Slot.PASSIVE
+		var label := "PASSIVE" if is_passive else ("Q" if slot == Slot.PRIMARY else "E")
+		var label_position := Vector2(-14, 3) if is_passive else Vector2(-4, 5)
+		var font_size := 7 if is_passive else 14
+		draw_string(ThemeDB.fallback_font, label_position, label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size, Color.BLACK)
 	if _player_in_range != null:
 		draw_string(ThemeDB.fallback_font, Vector2(-40, -RADIUS - 6), _prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, PROMPT_COLOR)
 
