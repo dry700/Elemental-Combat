@@ -69,7 +69,7 @@ func _on_expired() -> void:
 		if CaltropScript:
 			var scene_root := get_tree().current_scene
 			if scene_root != null:
-				CaltropScript.spawn(scene_root, global_position)
+				CaltropScript.spawn(scene_root, global_position, attacker)
 	queue_free()
 
 

@@ -124,6 +124,7 @@ var _shield_explosion_damage: float = 0.0
 var _shield_explosion_radius: float = 0.0
 var _shield_explosion_stagger: float = 0.0
 var _shield_explosion_bystander: ElementalCombatant
+var _shield_explosion_attacker: Node
 var _shield_ellipse_vfx: Node2D
 var _armor_buff_vfx: Node2D
 
@@ -325,22 +326,70 @@ func apply_starting_status(element: StringName, charge: int) -> void:
 const GRAZE_DURATION: float = 0.25
 
 
-func apply_graze() -> void:
-	apply_control(GRAZE_DURATION, GRAZE_DURATION)
+func apply_graze(attacker: Node = null) -> void:
+	apply_control(GRAZE_DURATION, GRAZE_DURATION, attacker)
 
 
-func apply_control(duration: float, floor_duration: float = 0.0) -> void:
+func apply_control(duration: float, floor_duration: float = 0.0, attacker: Node = null) -> void:
 	var multiplier := cc_resistance.consume_and_get_multiplier()
 	if multiplier <= 0.0:
 		return
-	disable_effect.apply(duration * multiplier, minf(floor_duration, duration * multiplier))
+	var resisted_duration := duration * multiplier
+	var resisted_floor := minf(floor_duration, resisted_duration)
+	var playstyle_multiplier := _player_control_multiplier(attacker)
+	disable_effect.apply(resisted_duration * playstyle_multiplier, resisted_floor * playstyle_multiplier)
 
 
-func apply_control_slow(speed_multiplier: float, duration: float) -> void:
+func apply_control_slow(speed_multiplier: float, duration: float, attacker: Node = null) -> void:
 	var multiplier := cc_resistance.consume_and_get_multiplier()
 	if multiplier <= 0.0:
 		return
-	slow_effect.apply(speed_multiplier, duration * multiplier)
+	slow_effect.apply(speed_multiplier, duration * multiplier * _player_control_multiplier(attacker))
+
+
+func _is_player_source(attacker: Node) -> bool:
+	return is_instance_valid(attacker) and attacker is Player
+
+
+func _player_control_multiplier(attacker: Node) -> float:
+	if _is_player_source(attacker):
+		return UpgradeManager.control_duration_multiplier()
+	return 1.0
+
+
+func _player_dot_duration(attacker: Node, duration: float) -> float:
+	if _is_player_source(attacker):
+		return duration * UpgradeManager.dot_duration_multiplier()
+	return duration
+
+
+func _player_dot_damage(attacker: Node, damage_per_tick: float) -> float:
+	if _is_player_source(attacker):
+		return damage_per_tick * UpgradeManager.dot_tick_damage_multiplier()
+	return damage_per_tick
+
+
+func _apply_dot(damage_per_tick: float, tick_interval: float, duration: float,
+		source_element: StringName, attacker: Node, spread_burn: bool = true) -> void:
+	var scaled_damage := _player_dot_damage(attacker, damage_per_tick)
+	var scaled_duration := _player_dot_duration(attacker, duration)
+	dot_effect.apply(scaled_damage, tick_interval, scaled_duration, source_element)
+	if not spread_burn or source_element != Elements.HOA or not _is_player_source(attacker):
+		return
+	if not UpgradeManager.slow_burn_spread_enabled():
+		return
+	var owner_node := get_parent()
+	if owner_node == null or not owner_node.is_in_group("enemies"):
+		return
+	for node in get_tree().get_nodes_in_group(ALL_COMBATANTS_GROUP):
+		var other := node as ElementalCombatant
+		if other == null or other == self:
+			continue
+		var other_owner := other.get_parent()
+		if other_owner == null or not other_owner.is_in_group("enemies"):
+			continue
+		if global_position.distance_to(other.global_position) <= UpgradeManager.slow_burn_spread_radius():
+			other.dot_effect.apply(scaled_damage * 0.5, tick_interval, scaled_duration, source_element)
 
 
 ## Resolves an attacker Node to its ElementalCombatant for splash-exclusion
@@ -512,7 +561,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 				# 5s decay (A.2). Tier 2 scales both numbers, same effect
 				# only — Sinh only ever has two tiers, no Thừa/Vũ equivalent.
 				status.apply(generated, hit_data.charge, ElementalStatus.DECAY_SECONDS * (1.6 if sinh_tier2 else 1.3))
-				apply_control_slow(0.5 if sinh_tier2 else 0.7, 3.5 if sinh_tier2 else 2.5)
+				apply_control_slow(0.5 if sinh_tier2 else 0.7, 3.5 if sinh_tier2 else 2.5, hit_data.source)
 				# §4.8 Rank 2 — Tidal Wave (favor generated/Thủy): AoE burst at
 				# the reaction point: 10 damage + Condensation's Tier 2 slow to
 				# every combatant within 65px, bystander-excluded (§4.4).
@@ -566,9 +615,9 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 				var wf_base_dps := 3.5 if sinh_tier2 else 2.5
 				var wf_duration := 4.5 if sinh_tier2 else 3.5
 				if favored == generated:
-					wildfire_overload.start(wf_base_dps, wf_duration)
+					wildfire_overload.start(wf_base_dps, wf_duration, hit_data.source)
 				else:
-					dot_effect.apply(wf_base_dps, 1.0, wf_duration, Elements.HOA)
+					_apply_dot(wf_base_dps, 1.0, wf_duration, Elements.HOA, hit_data.source)
 				_propagate_wildfire(sinh_tier2, generated, hit_data.charge, hit_data.source)
 				# §4.8 Rank 2 — Remnant→Spiked Ground (favor-Mộc) — §4.8.8.
 				# No spawn on the Wildfire trigger itself — Remnants drop on
@@ -621,13 +670,13 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 			if Elements.pair_is(result.reaction_pair, Elements.HOA, Elements.KIM):
 				# Molten: removes metal armor (status.clear() above) + DoT.
 				if thua:
-					dot_effect.apply(5.0, 1.0, 6.0, Elements.HOA)
+					_apply_dot(5.0, 1.0, 6.0, Elements.HOA, hit_data.source)
 				else:
-					dot_effect.apply(3.0, 1.0, 4.0, Elements.HOA)
+					_apply_dot(3.0, 1.0, 4.0, Elements.HOA, hit_data.source)
 			elif Elements.pair_is(result.reaction_pair, Elements.THO, Elements.THUY):
 				# Silt: slows movement. Telegraph-obscure deferred (A.7 —
 				# no telegraph system exists yet).
-				apply_control_slow(0.4 if thua else 0.6, 5.0 if thua else 3.5)
+				apply_control_slow(0.4 if thua else 0.6, 5.0 if thua else 3.5, hit_data.source)
 			elif Elements.pair_is(result.reaction_pair, Elements.MOC, Elements.THO):
 				# Root Break: removes earth shield (status.clear() above),
 				# then staggers — floor always the base duration, since
@@ -662,7 +711,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 				status.clear()
 			else:
 				status.set_charge(new_charge)
-			apply_graze()
+			apply_graze(hit_data.source)
 		Reactions.Outcome.KHAC_VU:
 			print("Vũ! Reversed — attacker takes the graze instead.")
 			reversed_hit_taken.emit()
@@ -678,7 +727,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 			if hit_data.source != null:
 				var attacker_elemental := hit_data.source.get("elemental") as ElementalCombatant
 				if attacker_elemental != null:
-					attacker_elemental.apply_graze()
+					attacker_elemental.apply_graze(get_parent())
 
 
 ## §4.8.7 — Overload explosion handler. Fired by wildfire_overload.exploded
@@ -707,8 +756,9 @@ func _on_wildfire_overload_exploded(_source: Node) -> void:
 
 func _on_wildfire_overload_changed() -> void:
 	if wildfire_overload.active:
-		dot_effect.apply(wildfire_overload.current_damage_per_tick(), 1.0,
-				wildfire_overload.current_duration(), Elements.HOA)
+		_apply_dot(wildfire_overload.current_damage_per_tick(), 1.0,
+				wildfire_overload.current_duration(), Elements.HOA,
+				wildfire_overload.get_source())
 	elif dot_effect.source_element == Elements.HOA:
 		dot_effect.clear()
 
@@ -728,7 +778,7 @@ func _apply_condensation_tidal_wave(attacker: Node) -> void:
 			continue
 		if global_position.distance_to(other.global_position) <= TIDAL_WAVE_RADIUS:
 			other.bonus_damage_dealt.emit(TIDAL_WAVE_DAMAGE)
-			other.apply_control_slow(0.5, 3.5)
+			other.apply_control_slow(0.5, 3.5, attacker)
 
 
 ## Overgrowth's AoE spread (A.2: "roots enemies in place" / "tags rooted
@@ -751,8 +801,8 @@ func _apply_overgrowth_aoe(root_duration: float, base_root: float, dot_dps: floa
 		if other == null or other == bystander:
 			continue
 		if global_position.distance_to(other.global_position) <= OVERGROWTH_RADIUS:
-			other.apply_control(root_duration, base_root)
-			other.dot_effect.apply(dot_dps, 0.5, root_duration, Elements.MOC)
+			other.apply_control(root_duration, base_root, attacker)
+			other._apply_dot(dot_dps, 0.5, root_duration, Elements.MOC, attacker)
 			other.add_to_group(OVERGROWTH_GROUP)
 			other.status.apply(generated_element, charge)
 			rooted.append(other)
@@ -782,7 +832,7 @@ func _propagate_wildfire(tier2: bool, generated_element: StringName, charge: int
 			other.remove_from_group(OVERGROWTH_GROUP)
 			other.status.apply(generated_element, charge)
 			other.bonus_damage_dealt.emit(bonus_damage)
-			other.dot_effect.apply(3.5 if tier2 else 2.5, 1.0, 4.5 if tier2 else 3.5, Elements.HOA)
+			other._apply_dot(3.5 if tier2 else 2.5, 1.0, 4.5 if tier2 else 3.5, Elements.HOA, attacker)
 
 
 ## Cinder Bloom's immediate half — an AoE burn to everyone currently
@@ -800,7 +850,7 @@ func _apply_cinder_bloom_burn(tier2: bool, attacker: Node) -> void:
 		if other == null or other == bystander:
 			continue
 		if global_position.distance_to(other.global_position) <= CINDER_BLOOM_BURN_RADIUS:
-			other.dot_effect.apply(burn_dps, 1.0, 3.0, Elements.HOA)
+			other._apply_dot(burn_dps, 1.0, 3.0, Elements.HOA, attacker)
 
 ## A.7 Burst: "an instant radius pulse with no duration or spawned
 ## object lifetime to manage" — Sever's armor shred and Root Break's
@@ -838,7 +888,7 @@ func _apply_root_break_burst(stagger_duration: float, base_stagger: float, attac
 		if other == null or other == bystander:
 			continue
 		if global_position.distance_to(other.global_position) <= BURST_RADIUS:
-			other.apply_control(stagger_duration, base_stagger)
+			other.apply_control(stagger_duration, base_stagger, attacker)
 
 ## Spawns an A.7 Zone at this combatant's current position — the
 ## "scorched terrain" (Cinder Bloom) / scattered debris (Ore Surge's own
@@ -987,6 +1037,7 @@ func _spawn_steam_cloud(thua: bool, attacker: Node) -> void:
 	cloud.radius = STEAM_CLOUD_THUA_RADIUS if thua else STEAM_CLOUD_BASE_RADIUS
 	cloud.stun_duration = STEAM_CLOUD_THUA_STUN if thua else STEAM_CLOUD_BASE_STUN
 	cloud.excluded_combatant = _bystander_attacker(attacker)
+	cloud.attacker = attacker
 	scene_root.add_child(cloud)
 
 
@@ -1044,6 +1095,7 @@ func cast_apply_shield(
 	_shield_explosion_damage = explosion_damage
 	_shield_explosion_radius = explosion_radius
 	_shield_explosion_stagger = stagger_duration
+	_shield_explosion_attacker = get_parent()
 	_shield_explosion_enabled = true
 	shield.apply(duration)
 
@@ -1079,7 +1131,8 @@ func _detonate_shield() -> void:
 		if global_position.distance_to(target.global_position) > _shield_explosion_radius:
 			continue
 		target.bonus_damage_dealt.emit(_shield_explosion_damage)
-		target.apply_control(_shield_explosion_stagger)
+		target.apply_control(_shield_explosion_stagger, 0.0, _shield_explosion_attacker)
+	_shield_explosion_attacker = null
 
 
 ## Cleansing Tide. A.3 draws a hard line between cleanse (answers the
@@ -1166,9 +1219,9 @@ func cast_area_burst(element: StringName, radius: float, damage: float = 0.0, co
 		if damage > 0.0:
 			target.bonus_damage_dealt.emit(damage)
 		if control_duration > 0.0:
-			target.apply_control(control_duration)
+			target.apply_control(control_duration, 0.0, get_parent())
 		if slow_duration > 0.0 and slow_multiplier < 1.0:
-			target.apply_control_slow(slow_multiplier, slow_duration)
+			target.apply_control_slow(slow_multiplier, slow_duration, get_parent())
 		if element != Elements.NONE:
 			var hit := HitData.new(0.0, Vector2.ZERO, get_parent())
 			hit.element = element

@@ -40,6 +40,7 @@ extends Node2D
 ## Null means nothing is excluded (no attacker, or a genuine
 ## self-inflicted case that should still be caught in its own cloud).
 var excluded_combatant: ElementalCombatant = null
+var attacker: Node = null
 
 const CLOUD_COLOR: Color = Color(0.82, 0.85, 0.88)  ## RGB only — alpha comes from opacity above.
 
@@ -110,7 +111,7 @@ func _apply_initial_stun() -> void:
 		if combatant == null or combatant == excluded_combatant:
 			continue
 		if global_position.distance_to(combatant.global_position) <= radius:
-			combatant.apply_control(stun_duration, stun_duration)
+			combatant.apply_control(stun_duration, stun_duration, attacker)
 
 
 func _draw() -> void:

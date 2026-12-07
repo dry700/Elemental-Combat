@@ -95,6 +95,7 @@ func _resolve_perfect_hit(hurtbox: Hurtbox) -> bool:
 	var elemental: ElementalCombatant = null
 	if target_node != null and "elemental" in target_node:
 		elemental = target_node.elemental as ElementalCombatant
+	var use_player_upgrades := (owner == null or owner is Player) and UpgradeManager != null
 
 	match perfect_condition:
 		WeaponStats.PerfectCondition.TARGET_SLOWED:
@@ -104,17 +105,21 @@ func _resolve_perfect_hit(hurtbox: Hurtbox) -> bool:
 		WeaponStats.PerfectCondition.FINISHER:
 			return is_finisher
 		WeaponStats.PerfectCondition.PLUNGE:
-			return is_plunge and plunge_intensity >= 0.6
+			var plunge_threshold := UpgradeManager.aerial_plunge_perfect_threshold() if use_player_upgrades else 0.6
+			return is_plunge and plunge_intensity >= plunge_threshold
 		WeaponStats.PerfectCondition.DODGE:
-			return time_since_dodge <= 0.5
+			var dodge_window := UpgradeManager.evasion_dodge_window_sec() if use_player_upgrades else 0.5
+			return time_since_dodge <= dodge_window
 		WeaponStats.PerfectCondition.AIRBORNE:
 			return wielder_is_airborne
 		WeaponStats.PerfectCondition.LONG_RANGE:
 			var origin: Vector2 = attack_origin if attack_origin != Vector2.ZERO else (owner.global_position if owner != null else global_position)
-			return origin.distance_to(hurtbox.global_position) >= 110.0
+			var long_limit := UpgradeManager.long_range_distance() if use_player_upgrades else 110.0
+			return origin.distance_to(hurtbox.global_position) >= long_limit
 		WeaponStats.PerfectCondition.CLOSE_RANGE:
 			var origin: Vector2 = attack_origin if attack_origin != Vector2.ZERO else (owner.global_position if owner != null else global_position)
-			return origin.distance_to(hurtbox.global_position) <= 40.0
+			var close_limit := UpgradeManager.close_range_distance() if use_player_upgrades else 40.0
+			return origin.distance_to(hurtbox.global_position) <= close_limit
 		WeaponStats.PerfectCondition.TIP:
 			var origin: Vector2 = attack_origin if attack_origin != Vector2.ZERO else (owner.global_position if owner != null else global_position)
 			var dist: float = origin.distance_to(hurtbox.global_position)
@@ -122,7 +127,8 @@ func _resolve_perfect_hit(hurtbox: Hurtbox) -> bool:
 			return dist >= ref_reach * 0.7
 		WeaponStats.PerfectCondition.LOW_HEALTH:
 			if target_node != null and target_node.has_method("get_health_ratio"):
-				return target_node.get_health_ratio() <= 0.30
+				var hp_threshold := UpgradeManager.execute_health_threshold() if use_player_upgrades else 0.30
+				return target_node.get_health_ratio() <= hp_threshold
 			return false
 		_:
 			return false

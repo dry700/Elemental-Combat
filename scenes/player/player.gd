@@ -148,6 +148,7 @@ var _heavy_charge_ratio: float = 0.0
 var _heavy_arrow_speed_mult: float = 1.0  ## Applied to spawned arrows for a heavy SHOOT strike.
 var _perfect_streak_count: int = 0
 var _perfect_streak_last_hit_time: float = -999.0
+var _time_since_airborne: float = 999.0
 var _drop_through_timer: float = 0.0
 var _skill_cooldowns: Dictionary = {}  ## SkillData -> remaining cooldown seconds
 var _skill_energy: Dictionary = {}  ## SkillData (uses_energy) -> current energy 0..energy_max (plan-shop-and-skills §7.1)
@@ -347,6 +348,10 @@ func _update_timers(delta: float) -> void:
 	if is_on_floor():
 		_coyote_timer = coyote_time
 		_air_jumps_used = 0
+	if state == State.JUMP or state == State.FALL or not is_on_floor():
+		_time_since_airborne = 0.0
+	else:
+		_time_since_airborne = minf(_time_since_airborne + delta, 999.0)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -465,7 +470,8 @@ func _trigger_plunge_impact(intensity: float) -> void:
 	var element = swing.element if swing else Elements.NONE
 	var weight = StringName(WeaponStats.Weight.keys()[_active_weapon.weight].to_lower()) if _active_weapon else &"none"
 	var knockback = 150.0 * (1.0 + intensity)
-	var is_perfect_plunge := _active_weapon != null and _active_weapon.perfect_condition == WeaponStats.PerfectCondition.PLUNGE and intensity >= 0.6
+	var perfect_plunge_threshold := UpgradeManager.aerial_plunge_perfect_threshold()
+	var is_perfect_plunge := _active_weapon != null and _active_weapon.perfect_condition == WeaponStats.PerfectCondition.PLUNGE and intensity >= perfect_plunge_threshold
 	
 	var feedback_weight: StringName = &"heavy" if is_perfect_plunge else weight
 	HitStop.freeze_for_weight(feedback_weight)
@@ -505,12 +511,10 @@ func _trigger_plunge_impact(intensity: float) -> void:
 					if direction.is_zero_approx():
 						direction = Vector2.RIGHT
 					
-					var is_perfect := false
-					if _active_weapon != null and _active_weapon.perfect_condition == WeaponStats.PerfectCondition.PLUNGE and intensity >= 0.6:
-						is_perfect = true
+					var is_perfect := is_perfect_plunge
 					var final_dmg: float = dmg
 					if is_perfect:
-						final_dmg *= _active_weapon.perfect_multiplier
+						final_dmg *= _effective_perfect_multiplier(_active_weapon)
 
 					var specific_hit_data = HitData.new(final_dmg, direction * knockback, self, is_perfect)
 					specific_hit_data.element = element
@@ -538,9 +542,9 @@ func _try_start_dodge() -> void:
 	if Input.is_action_just_pressed("dodge") and _dodge_cooldown_timer <= 0.0:
 		state = State.DODGE
 		_dodge_timer = 0.0
-		_dodge_cooldown_timer = dodge_cooldown
+		_dodge_cooldown_timer = dodge_cooldown + UpgradeManager.evasion_dodge_cooldown_bonus_sec()
 		_active_dodge_duration = dodge_duration
-		_active_dodge_iframe_window = dodge_iframe_window
+		_active_dodge_iframe_window = Vector2(dodge_iframe_window.x, dodge_iframe_window.y + UpgradeManager.evasion_iframe_bonus_sec())
 		velocity = Vector2(facing * dodge_speed, 0.0)
 		_start_dash_shadows(NORMAL_DASH_SHADOW_COLOR)
 
@@ -770,13 +774,26 @@ func _start_heavy_windup(weapon_to_use: WeaponStats, action: String) -> void:
 	_heavy_charge_ratio = 0.0
 	_heavy_arrow_speed_mult = 1.0
 	state = State.HEAVY_WINDUP
-	weapon_sprite.texture = _active_weapon.weapon_texture
-	weapon_sprite.visible = weapon_sprite.texture != null
-	weapon_sprite.position = Vector2.ZERO
-	weapon_sprite.rotation = 0.0
+	var windup_reach := _active_weapon.reach
+	if _active_weapon.weapon_texture != null:
+		windup_reach = float(_active_weapon.weapon_texture.get_width())
+	_apply_weapon_sprite_layout(_active_weapon, windup_reach)
 	weapon_sprite.modulate = Color.WHITE
 	hitbox.position.x = WEAPON_GRIP_OFFSET
-	hitbox.rotation = 0.0
+	var start_step: ComboStepData = _active_weapon.combo_steps[0] if not _active_weapon.combo_steps.is_empty() else null
+	hitbox.rotation = _step_start_rotation(start_step)
+
+
+func _effective_heavy_timings(w: WeaponStats) -> Dictionary:
+	if w == null:
+		return {"threshold": 0.0, "max_hold": 0.0}
+	var hold_scale := 1.0
+	if w.perfect_condition == WeaponStats.PerfectCondition.FINISHER:
+		hold_scale = UpgradeManager.finisher_heavy_hold_multiplier()
+	return {
+		"threshold": w.heavy_threshold * hold_scale,
+		"max_hold": w.heavy_max_hold * hold_scale,
+	}
 
 
 func _process_heavy_windup(delta: float) -> void:
@@ -787,8 +804,9 @@ func _process_heavy_windup(delta: float) -> void:
 		return
 	# Committed charge: gravity still applies (see _apply_gravity), but
 	# horizontal control is damped — you slow to a stop while winding up.
-	var threshold := _active_weapon.heavy_threshold
-	var max_hold := _active_weapon.heavy_max_hold
+	var timings := _effective_heavy_timings(_active_weapon)
+	var threshold: float = timings["threshold"]
+	var max_hold: float = timings["max_hold"]
 	if heavy_tap_to_charge:
 		# Accessibility: charge advances automatically; a second tap releases.
 		_heavy_hold_timer = minf(_heavy_hold_timer + delta, threshold + max_hold)
@@ -808,8 +826,9 @@ func _process_heavy_windup(delta: float) -> void:
 
 
 func _release_heavy() -> void:
-	var threshold := _active_weapon.heavy_threshold
-	var max_hold := _active_weapon.heavy_max_hold
+	var timings := _effective_heavy_timings(_active_weapon)
+	var threshold: float = timings["threshold"]
+	var max_hold: float = timings["max_hold"]
 	weapon_sprite.modulate = Color.WHITE
 	if _heavy_hold_timer >= threshold:
 		_heavy_charged = true
@@ -848,6 +867,24 @@ func _reset_heavy_windup() -> void:
 	_heavy_arrow_speed_mult = 1.0
 	weapon_sprite.modulate = Color.WHITE
 	weapon_sprite.visible = false
+	hitbox.position.x = WEAPON_GRIP_OFFSET
+	hitbox.rotation = 0.0
+
+
+func _step_start_rotation(step: ComboStepData) -> float:
+	if step != null and step.style == WeaponStats.AttackStyle.SWING:
+		return deg_to_rad(step.swing_rotation_start_deg)
+	return 0.0
+
+
+func _apply_weapon_sprite_layout(weapon_stats: WeaponStats, reach: float) -> void:
+	weapon_sprite.texture = weapon_stats.weapon_texture
+	weapon_sprite.visible = weapon_sprite.texture != null
+	if weapon_sprite.texture != null:
+		weapon_sprite.offset = Vector2(reach / 2.0, 0.0)
+	weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	weapon_sprite.position = Vector2.ZERO  # sits at Hitbox's own origin now — Hitbox's transform does the moving
+	weapon_sprite.rotation = 0.0
 
 
 ## Sets up the Hitbox for the swing currently starting — per-weapon reach
@@ -878,13 +915,13 @@ func _configure_hitbox_for_current_swing() -> void:
 		hitbox.damage *= elemental.sweep_buff.damage_mult
 	hitbox.weapon_weight = &"heavy" if _heavy_charged else StringName(WeaponStats.Weight.keys()[_active_weapon.weight].to_lower())
 	hitbox.perfect_condition = _active_weapon.perfect_condition
-	hitbox.perfect_multiplier = _active_weapon.perfect_multiplier
+	hitbox.perfect_multiplier = _effective_perfect_multiplier(_active_weapon)
 	var active_rune := weapon_rune if _active_weapon == weapon else secondary_weapon_rune
 	var swing := _active_weapon.resolve_swing(active_rune, not sweep_active)
 	hitbox.charge = swing.charge
 	hitbox.element = Elements.THO if sweep_active else swing.element
 	hitbox.position.x = WEAPON_GRIP_OFFSET
-	hitbox.rotation = 0.0
+	hitbox.rotation = _step_start_rotation(_current_combo_step_data())
 
 	var bonus_knockback := _get_active_rune_modifier_value(&"knockback")
 	hitbox.knockback_strength = 150.0 + bonus_knockback
@@ -908,9 +945,11 @@ func _configure_hitbox_for_current_swing() -> void:
 		if _current_combo_step_data().style == WeaponStats.AttackStyle.SHOOT:
 			_heavy_arrow_speed_mult = lerpf(1.0, _active_weapon.heavy_projectile_speed_mult, _heavy_charge_ratio)
 
+	var total_steps := _active_weapon.combo_steps.size()
 	hitbox.combo_step = _combo_step
-	hitbox.is_finisher = (_combo_step == _active_weapon.combo_steps.size())
-	hitbox.wielder_is_airborne = (state == State.JUMP or state == State.FALL)
+	hitbox.is_finisher = _heavy_charged if total_steps <= 1 else (_combo_step == total_steps)
+	var airborne_grace := UpgradeManager.aerial_airborne_grace_sec()
+	hitbox.wielder_is_airborne = (state == State.JUMP or state == State.FALL) or (airborne_grace > 0.0 and _time_since_airborne <= airborne_grace)
 	var now := Time.get_ticks_msec() / 1000.0
 	hitbox.time_since_dodge = now - _last_dodge_end_time
 	hitbox.is_plunge = false
@@ -929,12 +968,7 @@ func _configure_hitbox_for_current_swing() -> void:
 	if rect != null:
 		rect.size = Vector2(actual_reach, actual_radius * 2.0)
 	hitbox_shape.position.x = actual_reach / 2.0  # extends OUTWARD from the grip, not centered on it
-	weapon_sprite.texture = _active_weapon.weapon_texture
-	if weapon_sprite.texture != null:
-		weapon_sprite.offset = Vector2(actual_reach / 2.0, 0.0)
-	weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	weapon_sprite.position = Vector2.ZERO  # sits at Hitbox's own origin now — Hitbox's transform does the moving
-	weapon_sprite.rotation = 0.0
+	_apply_weapon_sprite_layout(_active_weapon, actual_reach)
 
 
 func _get_active_rune_modifier_value(modifier_id: StringName) -> float:
@@ -969,13 +1003,16 @@ func _resolve_perfect_for_hit(hitbox: Hitbox, hurtbox: Hurtbox) -> bool:
 		return _advance_perfect_streak_and_check()
 	return false
 
+func _effective_perfect_multiplier(w: WeaponStats) -> float:
+	return UpgradeManager.effective_perfect_multiplier(w)
+
 func _advance_perfect_streak_and_check() -> bool:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _perfect_streak_last_hit_time >= 2.0:
 		_perfect_streak_count = 0
 	_perfect_streak_count += 1
 	_perfect_streak_last_hit_time = now
-	return _perfect_streak_count >= 6
+	return _perfect_streak_count >= UpgradeManager.streak_hits_required()
 
 func _reset_perfect_streak() -> void:
 	_perfect_streak_count = 0

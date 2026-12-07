@@ -122,6 +122,8 @@ var _inspect_active: bool = false
 
 var _upgrade_panel: CenterContainer
 var _upgrade_title: Label
+var _upgrade_previous_button: Button
+var _upgrade_next_button: Button
 var _upgrade_options: Array = []
 var _upgrade_cards: Array[PanelContainer] = []
 var _upgrade_card_style: StyleBoxFlat
@@ -168,6 +170,7 @@ func _ready() -> void:
 	if um != null:
 		um.qi_changed.connect(_on_qi_changed)
 		um.reaction_ranks_changed.connect(_refresh_reaction_strip)
+		um.playstyle_ranks_changed.connect(_on_playstyle_ranks_changed)
 		_on_qi_changed(um.qi)
 		_refresh_reaction_strip()
 
@@ -1135,12 +1138,25 @@ func _build_upgrade_menu(root: Control) -> void:
 		_upgrade_cards.append(card)
 		_upgrade_options.append(card)
 
+	var page_row := HBoxContainer.new()
+	page_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	page_row.add_theme_constant_override("separation", int(12 * UI_SCALE))
+	vbox.add_child(page_row)
+	_upgrade_previous_button = Button.new()
+	_upgrade_previous_button.text = "‹ Previous"
+	_upgrade_previous_button.pressed.connect(_on_upgrade_page_previous_pressed)
+	page_row.add_child(_upgrade_previous_button)
+	_upgrade_next_button = Button.new()
+	_upgrade_next_button.text = "Next ›"
+	_upgrade_next_button.pressed.connect(_on_upgrade_page_next_pressed)
+	page_row.add_child(_upgrade_next_button)
 
 	var hint := Label.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", int(20 * UI_SCALE))
-	hint.text = "W / S to move  •  F to buy  •  Esc / Tab to close"
+	hint.text = "W / S or arrows to browse  •  Use Previous / Next for a page  •  F to buy  •  Esc / Tab to close"
 	vbox.add_child(hint)
 
 	_update_upgrade_menu_visuals()
@@ -1252,6 +1268,30 @@ func _set_upgrade_selection(index: int) -> void:
 		_upgrade_page_offset = _upgrade_menu_selected_index - UPGRADE_CARDS_VISIBLE + 1
 	_update_upgrade_menu_visuals()
 
+
+func _on_upgrade_page_previous_pressed() -> void:
+	_shift_upgrade_page(-1)
+
+
+func _on_upgrade_page_next_pressed() -> void:
+	_shift_upgrade_page(1)
+
+
+func _shift_upgrade_page(direction: int) -> void:
+	if _all_upgrade_options.size() <= UPGRADE_CARDS_VISIBLE:
+		return
+	var last_page_offset := maxi(_all_upgrade_options.size() - UPGRADE_CARDS_VISIBLE, 0)
+	var next_offset := clampi(
+		_upgrade_page_offset + direction * UPGRADE_CARDS_VISIBLE,
+		0,
+		last_page_offset
+	)
+	if next_offset == _upgrade_page_offset:
+		return
+	_upgrade_page_offset = next_offset
+	_upgrade_menu_selected_index = next_offset
+	_update_upgrade_menu_visuals()
+
 func _confirm_upgrade_selection() -> void:
 	if not _upgrade_menu_active or _all_upgrade_options.is_empty():
 		return
@@ -1285,6 +1325,11 @@ func _confirm_upgrade_selection() -> void:
 			purchased = UpgradeManager.purchase_khac_rank1(opt.get("pair", []))
 		"khac_rank2":
 			purchased = UpgradeManager.purchase_khac_rank2(opt.get("pair", []))
+		"playstyle_rank1", "playstyle_rank2":
+			var playstyle_id: StringName = StringName(opt.get("playstyle_id", &""))
+			var offered_rank := int(opt.get("rank", 0))
+			if offered_rank == UpgradeManager.playstyle_rank(playstyle_id) + 1:
+				purchased = UpgradeManager.purchase_playstyle(playstyle_id)
 	if purchased:
 		_rebuild_all_upgrade_options()
 		_upgrade_menu_selected_index = 0
@@ -1581,6 +1626,7 @@ func _rebuild_all_upgrade_options() -> void:
 		"label": "WEAPON MIGHT",
 		"desc": "+10%% weapon damage\nRank %d → %d\nCost: %d Qi" % [weapon_rank, weapon_rank + 1, int(weapon_cost)],
 		"cost": weapon_cost,
+		"group": "STATS",
 	})
 
 	var vitality_rank := int(maxf(0.0, UpgradeManager.vitality_hp_bonus() / 10.0))
@@ -1590,6 +1636,7 @@ func _rebuild_all_upgrade_options() -> void:
 		"label": "VITALITY",
 		"desc": "+10 maximum HP\nRank %d → %d\nCost: %d Qi" % [vitality_rank, vitality_rank + 1, int(vitality_cost)],
 		"cost": vitality_cost,
+		"group": "STATS",
 	})
 
 	var restore_cost := UpgradeManager.restore_cost()
@@ -1602,6 +1649,7 @@ func _rebuild_all_upgrade_options() -> void:
 		"label": "RESTORE",
 		"desc": restore_desc,
 		"cost": restore_cost,
+		"group": "STATS",
 	})
 
 	for definition in _reaction_upgrade_definitions():
@@ -1617,6 +1665,7 @@ func _rebuild_all_upgrade_options() -> void:
 					"desc": "Always Tier 2 magnitude\nCost: %d Qi" % int(UpgradeManager.SINH_RANK1_COST),
 					"cost": UpgradeManager.SINH_RANK1_COST,
 					"pair": pair,
+					"group": "REACTIONS",
 				})
 			elif rank == 1:
 				var typed_pair: Array[StringName] = [StringName(pair[0]), StringName(pair[1])]
@@ -1629,6 +1678,7 @@ func _rebuild_all_upgrade_options() -> void:
 					"cost": UpgradeManager.SINH_RANK2_COST,
 					"pair": pair,
 					"favored": generated,
+					"group": "REACTIONS",
 				})
 				_all_upgrade_options.append({
 					"type": "sinh_rank2",
@@ -1637,6 +1687,7 @@ func _rebuild_all_upgrade_options() -> void:
 					"cost": UpgradeManager.SINH_RANK2_COST,
 					"pair": pair,
 					"favored": other,
+					"group": "REACTIONS",
 				})
 		elif rank == 0:
 			_all_upgrade_options.append({
@@ -1645,6 +1696,7 @@ func _rebuild_all_upgrade_options() -> void:
 				"desc": "Partial clears become Full clears\nCost: %d Qi" % int(UpgradeManager.KHAC_RANK1_COST),
 				"cost": UpgradeManager.KHAC_RANK1_COST,
 				"pair": pair,
+				"group": "REACTIONS",
 			})
 		elif rank == 1:
 			_all_upgrade_options.append({
@@ -1653,41 +1705,50 @@ func _rebuild_all_upgrade_options() -> void:
 				"desc": "Always overwhelm magnitude\nCost: %d Qi" % int(UpgradeManager.KHAC_RANK2_COST),
 				"cost": UpgradeManager.KHAC_RANK2_COST,
 				"pair": pair,
+				"group": "REACTIONS",
 			})
 
-	_randomize_upgrade_options()
+	_append_playstyle_upgrade_options()
 
 
-func _randomize_upgrade_options() -> void:
-	_all_upgrade_options.shuffle()
-	if _all_upgrade_options.size() <= UPGRADE_CARDS_VISIBLE:
+func _append_playstyle_upgrade_options() -> void:
+	if _player == null:
 		return
+	var equipped_weapons: Array = [_player.weapon, _player.secondary_weapon]
+	for playstyle_id in UpgradeManager.playstyle_ids():
+		if not UpgradeManager.is_playstyle_offered_for_weapons(playstyle_id, equipped_weapons):
+			continue
+		var current_rank := UpgradeManager.playstyle_rank(playstyle_id)
+		if current_rank >= UpgradeManager.PLAYSTYLE_MAX_RANK:
+			continue
+		var next_rank := current_rank + 1
+		var definition := UpgradeManager.playstyle_def(playstyle_id)
+		var rank_summary_key := "rank1_summary" if next_rank == 1 else "rank2_summary"
+		var rank_summary := str(definition.get(rank_summary_key, ""))
+		var cost := UpgradeManager.playstyle_cost(playstyle_id, next_rank)
+		var name := str(definition.get("name", String(playstyle_id)))
+		_all_upgrade_options.append({
+			"type": "playstyle_rank1" if next_rank == 1 else "playstyle_rank2",
+			"label": "%s %s" % [name.to_upper(), "I" if next_rank == 1 else "II"],
+			"desc": "%s\nCost: %d Qi" % [rank_summary, int(cost)],
+			"cost": cost,
+			"playstyle_id": playstyle_id,
+			"rank": next_rank,
+			"group": "PLAYSTYLE",
+		})
 
-	var first_page_has_reaction := false
-	for index in UPGRADE_CARDS_VISIBLE:
-		if _is_reaction_upgrade(_all_upgrade_options[index]):
-			first_page_has_reaction = true
-			break
-	if first_page_has_reaction:
+
+func _on_playstyle_ranks_changed() -> void:
+	if not _upgrade_menu_active or _upgrade_menu_category != ShopStation.Category.UPGRADE:
 		return
-
-	var reaction_indices: Array[int] = []
-	for index in range(UPGRADE_CARDS_VISIBLE, _all_upgrade_options.size()):
-		if _is_reaction_upgrade(_all_upgrade_options[index]):
-			reaction_indices.append(index)
-	if reaction_indices.is_empty():
-		return
-
-	var first_page_index := randi_range(0, UPGRADE_CARDS_VISIBLE - 1)
-	var reaction_index: int = reaction_indices[randi_range(0, reaction_indices.size() - 1)]
-	var displaced_option: Dictionary = _all_upgrade_options[first_page_index]
-	_all_upgrade_options[first_page_index] = _all_upgrade_options[reaction_index]
-	_all_upgrade_options[reaction_index] = displaced_option
-
-
-func _is_reaction_upgrade(option: Dictionary) -> bool:
-	return str(option.get("type", "")).begins_with("sinh_") \
-			or str(option.get("type", "")).begins_with("khac_")
+	_rebuild_all_upgrade_options()
+	if _all_upgrade_options.is_empty():
+		_upgrade_menu_selected_index = 0
+		_upgrade_page_offset = 0
+	else:
+		_upgrade_menu_selected_index = mini(_upgrade_menu_selected_index, _all_upgrade_options.size() - 1)
+		_upgrade_page_offset = mini(_upgrade_page_offset, maxi(_all_upgrade_options.size() - UPGRADE_CARDS_VISIBLE, 0))
+	_update_upgrade_menu_visuals()
 
 
 func _reaction_upgrade_definitions() -> Array[Dictionary]:
@@ -1731,8 +1792,18 @@ func _update_upgrade_menu_visuals() -> void:
 
 	var total := _all_upgrade_options.size()
 	var category_label := ShopStation.CATEGORY_LABELS[_upgrade_menu_category]
+	if _upgrade_menu_category == ShopStation.Category.UPGRADE and total > 0:
+		var selected_group := str(_all_upgrade_options[_upgrade_menu_selected_index].get("group", ""))
+		if not selected_group.is_empty():
+			category_label += " · " + selected_group
 	_upgrade_title.text = "%s — Qi: %d  (%d/%d offers)" % [category_label,
 		int(UpgradeManager.qi), _upgrade_menu_selected_index + 1, total]
+	if _upgrade_previous_button != null:
+		_upgrade_previous_button.visible = total > UPGRADE_CARDS_VISIBLE
+		_upgrade_previous_button.disabled = _upgrade_page_offset <= 0
+	if _upgrade_next_button != null:
+		_upgrade_next_button.visible = total > UPGRADE_CARDS_VISIBLE
+		_upgrade_next_button.disabled = _upgrade_page_offset + UPGRADE_CARDS_VISIBLE >= total
 
 	for card_i in UPGRADE_CARDS_VISIBLE:
 		var opt_i := _upgrade_page_offset + card_i
@@ -1763,6 +1834,11 @@ func _update_upgrade_menu_visuals() -> void:
 					opt.get("pair", []),
 					reaction_rank,
 					StringName(opt.get("favored", &"")))
+		if card.has_method("set_rank_pips"):
+			if str(opt.get("type", "")).begins_with("playstyle_rank"):
+				card.set_rank_pips(int(opt.get("rank", 0)), UpgradeManager.PLAYSTYLE_MAX_RANK)
+			else:
+				card.clear_rank_pips()
 		if card.has_method("set_selected"):
 			card.set_selected(opt_i == _upgrade_menu_selected_index)
 

@@ -22,6 +22,7 @@ var _teleport_target: OptionButton
 var _skill_target: OptionButton
 var _passive_target: OptionButton
 var _reaction_target: OptionButton
+var _playstyle_target: OptionButton
 var _status: Label
 var _invincibility_enabled: bool = false
 
@@ -150,6 +151,22 @@ func _build_panel() -> void:
 	content.add_child(khac_row)
 	_add_button(khac_row, "Khắc R1", _on_buy_khac_rank1_pressed)
 	_add_button(khac_row, "Khắc R2", _on_buy_khac_rank2_pressed)
+
+	var playstyle_label := Label.new()
+	playstyle_label.text = "Playstyle upgrade"
+	content.add_child(playstyle_label)
+	_playstyle_target = OptionButton.new()
+	for playstyle_id in UpgradeManager.playstyle_ids():
+		var definition := UpgradeManager.playstyle_def(playstyle_id)
+		_playstyle_target.add_item(str(definition.get("name", playstyle_id)))
+		_playstyle_target.set_item_metadata(_playstyle_target.item_count - 1, playstyle_id)
+	content.add_child(_playstyle_target)
+	_add_button(content, "Buy Next Playstyle Rank", _on_buy_playstyle_pressed)
+	var playstyle_rank_row := HBoxContainer.new()
+	content.add_child(playstyle_rank_row)
+	_add_button(playstyle_rank_row, "Set R0", _on_set_playstyle_rank0_pressed)
+	_add_button(playstyle_rank_row, "Set R1", _on_set_playstyle_rank1_pressed)
+	_add_button(playstyle_rank_row, "Set R2", _on_set_playstyle_rank2_pressed)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -385,6 +402,49 @@ func _on_buy_khac_rank2_pressed() -> void:
 	var pair := _selected_reaction_pair(reaction)
 	var success := UpgradeManager.purchase_khac_rank2(pair)
 	_set_status("Khắc Rank 2 purchased." if success else "Khắc Rank 1 first and check your Qi.")
+
+func _on_buy_playstyle_pressed() -> void:
+	var playstyle_id := _selected_playstyle_id()
+	if playstyle_id == &"":
+		_set_status("Select a playstyle upgrade first.")
+		return
+	var success := UpgradeManager.purchase_playstyle(playstyle_id)
+	if success:
+		var name := str(UpgradeManager.playstyle_def(playstyle_id).get("name", playstyle_id))
+		_set_status("%s is now Rank %d." % [name, UpgradeManager.playstyle_rank(playstyle_id)])
+	else:
+		_set_status("Not enough Qi or this playstyle is already Rank 2.")
+
+
+func _on_set_playstyle_rank0_pressed() -> void:
+	_set_playstyle_rank(0)
+
+
+func _on_set_playstyle_rank1_pressed() -> void:
+	_set_playstyle_rank(1)
+
+
+func _on_set_playstyle_rank2_pressed() -> void:
+	_set_playstyle_rank(2)
+
+
+func _set_playstyle_rank(rank: int) -> void:
+	var playstyle_id := _selected_playstyle_id()
+	if playstyle_id == &"":
+		_set_status("Select a playstyle upgrade first.")
+		return
+	if not UpgradeManager.debug_set_playstyle_rank(playstyle_id, rank):
+		_set_status("Could not set the selected playstyle rank.")
+		return
+	var name := str(UpgradeManager.playstyle_def(playstyle_id).get("name", playstyle_id))
+	_set_status("%s set to Rank %d." % [name, rank])
+
+
+func _selected_playstyle_id() -> StringName:
+	if _playstyle_target == null or _playstyle_target.item_count == 0:
+		return &""
+	return StringName(_playstyle_target.get_item_metadata(_playstyle_target.selected))
+
 
 func _on_buy_rank2_pressed() -> void:
 	var reaction: Dictionary = REACTIONS[_reaction_target.selected]

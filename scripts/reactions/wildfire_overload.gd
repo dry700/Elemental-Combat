@@ -37,6 +37,10 @@ var _source: Node = null  ## Last attacker who contributed a hit.
 var active: bool = false
 
 
+func get_source() -> Node:
+	return _source
+
+
 func current_damage_per_tick() -> float:
 	return base_damage_per_tick + (level * DOT_BONUS_PER_LEVEL)
 
@@ -60,12 +64,12 @@ func tick(delta: float) -> void:
 		changed.emit()
 
 
-func start(p_base_damage_per_tick: float, p_base_duration: float) -> void:
+func start(p_base_damage_per_tick: float, p_base_duration: float, source: Node = null) -> void:
 	level = 0
 	base_damage_per_tick = p_base_damage_per_tick
 	base_duration = p_base_duration
 	_sustain_timer = 0.0
-	_source = null
+	_source = source
 	active = true
 	changed.emit()
 

@@ -29,12 +29,15 @@ func _resolve_hit(hurtbox: Hurtbox) -> void:
 		return
 	_spent = true
 	var safe_attacker = attacker if is_instance_valid(attacker) else null
+	var use_player_upgrades := (safe_attacker == null or safe_attacker is Player) and UpgradeManager != null
 	var is_perfect := false
 	if perfect_condition == WeaponStats.PerfectCondition.LONG_RANGE:
-		if spawn_position.distance_to(hurtbox.global_position) >= 110.0:
+		var long_limit := UpgradeManager.long_range_distance() if use_player_upgrades else 110.0
+		if spawn_position.distance_to(hurtbox.global_position) >= long_limit:
 			is_perfect = true
 	elif perfect_condition == WeaponStats.PerfectCondition.CLOSE_RANGE:
-		if spawn_position.distance_to(hurtbox.global_position) <= 40.0:
+		var close_limit := UpgradeManager.close_range_distance() if use_player_upgrades else 40.0
+		if spawn_position.distance_to(hurtbox.global_position) <= close_limit:
 			is_perfect = true
 	var final_damage := damage
 	if is_perfect:

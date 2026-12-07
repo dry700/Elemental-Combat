@@ -30,6 +30,7 @@ const CALTROP_GLOW    := Color(0.70, 0.55, 0.30, 0.45)
 ## ── State ─────────────────────────────────────────────────────────────
 
 var _timer: float = 0.0
+var attacker: Node = null
 
 
 func _process(delta: float) -> void:
@@ -44,7 +45,7 @@ func _process(delta: float) -> void:
 		if combatant == null:
 			continue
 		if global_position.distance_to(combatant.global_position) <= TRIGGER_RADIUS:
-			combatant.apply_control_slow(SLOW_MULTIPLIER, SLOW_DURATION)
+			combatant.apply_control_slow(SLOW_MULTIPLIER, SLOW_DURATION, attacker)
 			queue_free()
 			return  # One-shot — stop after first trigger.
 
@@ -82,10 +83,11 @@ func _draw() -> void:
 
 ## Spawns a Caltrop at the given world position (typically a fragment's
 ## last position when it expires).
-static func spawn(scene_root: Node, world_position: Vector2) -> void:
+static func spawn(scene_root: Node, world_position: Vector2, source: Node = null) -> void:
 	if scene_root == null:
 		return
 	var caltrop := Caltrop.new()
+	caltrop.attacker = source
 	if scene_root is Node2D:
 		caltrop.position = (scene_root as Node2D).to_local(world_position)
 	else:
