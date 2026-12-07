@@ -1,6 +1,6 @@
 # Current Implementation Plan
 
-Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md).
+Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md).
 
 ## Phase status
 
@@ -22,6 +22,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - [x] P14 — Skill system expansion (automated verification complete; interactive playtest checkpoint pending)
 - [x] P15 — Boss Overhaul: Thổ Ngưu (automated verification complete; interactive tuning remains; see [plan-boss.md](plan-boss.md))
 - [ ] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
+- [ ] P17 — Playstyle Upgrades: 9 playstyle upgrades, Finisher rework, shop card filtering (see [plan-upgrades.md](plan-upgrades.md))
 
 ## Verified current state
 
@@ -48,6 +49,10 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - P16 Step 7 test gate is complete: passive slot/effects, Flame Dash, and zone gimmicks have focused automated coverage; full GUT suite passes (450 tests across 68 scripts, 2,752 assertions, 0 failures). Manual balance playtest remains.
 - Step 7 energy system and Maid's Sweep: each energy-gated skill has a per-skill meter filled only by player-triggered reactions involving its element (Vũ and enemy-caused reactions excluded; 5/10/20 by tier); Maid's Sweep consumes the full meter to apply a refresh-only Thổ weapon buff (×1.4 damage, ×1.5 reach/hitbox, ~15s) read only at the hitbox-config site, never on raw Charge. Meters persist across save/resume; the HUD shows a radial energy ring with a non-color full cue.
 - Step 8 Heavy Hit adds capped hold-and-release attacks for bow, greatsword, and hammer. Step 9 adds a shielder support enemy, shared one-hit shield handling, and a chunk spawn point.
+- P17 Step 1 is implemented: `UpgradeManager` owns `_playstyle_ranks`, `PLAYSTYLE_DEFS` (all 9 upgrades), neutral rank-0 getters, `purchase_playstyle()`, `is_playstyle_offered_for_weapons()`, `effective_perfect_multiplier()` (1.25 floor), save/restore/reset, and `playstyle_ranks_changed`. Focused `test_upgrade_manager.gd` passes (20/20); full GUT suite passes (461 tests across 69 scripts, 2,879 assertions, 0 failures).
+- P17 Step 2 (Finisher rework) is implemented: `Player._configure_hitbox_for_current_swing()` requires `_heavy_charged` for single-step `FINISHER` weapons while multi-step weapons keep last-step behavior. Focused `test_heavy_attack.gd` passes (8/8); full GUT suite passes (463 tests across 69 scripts, 2,888 assertions, 0 failures).
+- P17 Step 3 is implemented: wired Streak, Aerial (including airborne grace and keeping raw Charge plunge threshold at 0.6), Point-blank, Range control (both `Hitbox` and `ArrowProjectile`), Execute, Evasion (window, i-frames, and dodge cooldown), and `Player._effective_perfect_multiplier()` (1.25 floor) across melee, arrows, and plunge; enemy hitboxes remain isolated. Focused `test_playstyle_perfect_upgrades.gd` passes (5/5); full GUT suite passes (469 tests across 70 scripts, 2,951 assertions, 0 failures).
+- P17 Step 4 is implemented: Finisher upgrade scales `heavy_threshold` and `heavy_max_hold` via `Player._effective_heavy_timings()` strictly for `PerfectCondition.FINISHER` weapons (Bow and Hammer remain unchanged), and charging windup starts at the weapon's opening swing angle (`_step_start_rotation()`). Focused `test_heavy_attack.gd` passes (10/10); full GUT suite passes (470 tests across 70 scripts, 2,967 assertions, 0 failures).
 
 ## Verification gate
 
@@ -58,9 +63,11 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 
 ## Exact next item
 
-- P16 — Skills Rework ([plan-skills.md](plan-skills.md)): Steps 1–7 and the optional loadout passive-column subtask are implemented. New Mộc and Kim active skills remain deferred pending design. Full GUT suite passes (455 tests across 69 scripts, 2,773 assertions, 0 failures). Interactive playtest tuning for P14/P15 remains pending human playtest.
+- P17 — Playstyle Upgrades ([plan-upgrades.md](plan-upgrades.md)) **Step 5**: wire Control and Slow Burn helpers in `ElementalCombatant` (player-sourced scaling, Wildfire Overload scaling, and rank-2 Slow Burn neighbor ignite spread). Steps 1–4 are complete (470 tests across 70 scripts, 2,967 assertions, 0 failures). P16 Step 8b (2 new Mộc and Kim active skills) remains deferred for a later step; interactive playtest tuning for P14/P15/P16 remains pending human playtest.
 
 ## Deferred work
+
+- P17 — Playstyle Upgrades: implement 9 playstyle upgrades, single-step Finisher rework, shared Perfect multiplier helper, `ElementalCombatant` Control/Slow Burn scaling, and filtered shop Upgrade station cards.
 
 - P16 — Skills Rework: design and add the 2 new actives (Mộc/Kim); loadout passive column is implemented. Balance playtest remains.
 - P15 — Boss Overhaul: Thổ Ngưu automated build order complete; interactive pass for attack timing, jumpability, and wave/support spacing remains.
