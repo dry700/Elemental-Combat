@@ -100,9 +100,9 @@ func test_shockwave_emits_element_tinted_ground_sparks_along_its_path() -> void:
 	shockwave.speed = 100.0
 	shockwave.element = Elements.THO
 	add_child_autofree(shockwave)
-	shockwave.set_process(false)
+	shockwave.set_physics_process(false)
 
-	shockwave.call("_process", 0.6)
+	shockwave.call("_physics_process", 0.6)
 
 	var sparks := get_tree().get_nodes_in_group("boss_shockwave_sparks")
 	assert_eq(sparks.size(), 3, "shockwave should emit a spark at each spacing interval")

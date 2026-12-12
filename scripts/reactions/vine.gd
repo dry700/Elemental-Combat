@@ -102,7 +102,7 @@ func _on_hit_received(hit_data: HitData) -> void:
 func _explode() -> void:
 	_release_roots()
 	# Spawn a lingering Mộc Zone at this position (default radius/lifetime).
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(self)
 	if scene_root != null:
 		var zone := ReactionZone.new()
 		zone.element = Elements.MOC
@@ -117,7 +117,7 @@ func _explode() -> void:
 
 func _water() -> void:
 	_release_roots()
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(self)
 	if scene_root != null:
 		FlowerTurret.spawn_pair(scene_root, global_position)
 	queue_free()

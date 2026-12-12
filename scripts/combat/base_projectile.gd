@@ -19,9 +19,7 @@ extends Area2D
 ##                            deliberately not unified here.
 ##   _draw()               — its own visual.
 ##
-## No wall/terrain collision — same known, deliberate simplification
-## every projectile in this project has always made; nothing here
-## reacts to Ground/Platform bodies.
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
 
 @export var speed: float = 200.0
 @export var lifetime: float = 0.8
@@ -32,10 +30,13 @@ extends Area2D
 var direction: Vector2 = Vector2.RIGHT
 var attacker: Node = null  ## Never hits its own wielder — same guard on every projectile type.
 
+var motion = WorldMotionScript.new()
+var _motion_initialized: bool = false
 var _lifetime_timer: float = 0.0
 
 
 func _ready() -> void:
+	motion.collides_with_one_way = false
 	# Deferred: a projectile can be spawned from WITHIN a physics
 	# callback (e.g. Ore Surge's fragments — ElementalCombatant.
 	# _spawn_ore_surge_fragments() is called from handle_hit(), itself
@@ -62,8 +63,14 @@ func _setup_collision() -> void:
 	add_child(shape)
 
 
-func _process(delta: float) -> void:
-	position += direction.normalized() * speed * delta
+func _physics_process(delta: float) -> void:
+	if not _motion_initialized:
+		motion.velocity = direction.normalized() * speed
+		_motion_initialized = true
+	var terrain_hit: Dictionary = motion.step(self, delta)
+	if not terrain_hit.is_empty():
+		_on_expired()
+		return
 	_lifetime_timer += delta
 	if _lifetime_timer >= lifetime:
 		_on_expired()

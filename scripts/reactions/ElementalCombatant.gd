@@ -539,7 +539,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 					_remnant_drop_start_cooldown(hit_data.source)
 					var WildfireRemnantScript := load("res://scripts/reactions/wildfire_remnant.gd")
 					if WildfireRemnantScript:
-						WildfireRemnantScript.spawn(get_tree().current_scene, self)
+						WildfireRemnantScript.spawn(RunManager.get_room_effect_parent(get_parent()), self)
 		Reactions.Outcome.SINH_TIER_1, Reactions.Outcome.SINH_TIER_2:
 			print("Sinh: ", result.reaction_pair, " -> ", Reactions.Outcome.keys()[result.outcome])
 			# §4.8.3 — force Tier 2 if the player has Rank 1 for this pair.
@@ -571,7 +571,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 					# Rusted Chunk (favor-Kim) — §4.8.5.
 					var RustedChunkScript := load("res://scripts/reactions/rusted_chunk.gd")
 					if RustedChunkScript:
-						RustedChunkScript.spawn(get_tree().current_scene, self, hit_data)
+						RustedChunkScript.spawn(RunManager.get_room_effect_parent(get_parent()), self, hit_data)
 			elif Elements.pair_is(result.reaction_pair, Elements.THUY, Elements.MOC):
 				# Overgrowth: roots ENEMIES (plural, A.2's own wording) in
 				# place around wherever this triggered, with a DoT for as
@@ -594,7 +594,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 					if VineScript:
 						# explode_branch = true when the player favored the
 						# generated element (Mộc); false = favor-Thủy (water path).
-						VineScript.spawn(get_tree().current_scene, self, rooted, favored == generated)
+						VineScript.spawn(RunManager.get_room_effect_parent(get_parent()), self, rooted, favored == generated)
 			elif Elements.pair_is(result.reaction_pair, Elements.MOC, Elements.HOA):
 				# Wildfire: applies its own (generated Hỏa) status, plus a
 				# DoT — A.2's table text only says "bonus damage" without
@@ -641,7 +641,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 				elif favored == Elements.THO:
 					var BoulderScript := load("res://scripts/reactions/boulder.gd")
 					if BoulderScript:
-						BoulderScript.spawn(get_tree().current_scene, self, hit_data.source)
+						BoulderScript.spawn(RunManager.get_room_effect_parent(get_parent()), self, hit_data.source)
 			elif Elements.pair_is(result.reaction_pair, Elements.THO, Elements.KIM):
 				# Ore Surge: "Armor-shredding projectiles pierce multiple
 				# enemies, spreading Metal status to each hit" (A.2) — a
@@ -736,7 +736,7 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 ## who pushed it to 3) — §1's documented exception, not bystander-excluded.
 func _on_wildfire_overload_exploded(_source: Node) -> void:
 	var burst: Node2D = WildfireOverloadBurstScript.new()
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root != null:
 		scene_root.add_child(burst)
 		burst.global_position = global_position
@@ -905,7 +905,7 @@ func spawn_zone(
 	armor_shred_amount: float = 0.0,
 	armor_shred_floor_ratio: float = 0.5
 ) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 	var zone := ReactionZone.new()
@@ -934,7 +934,7 @@ const ORE_SURGE_SHRED_PER_FRAGMENT: float = 2.0
 
 func _spawn_ore_surge_fragments(element: StringName, charge: int, attacker: Node,
 		p_sunder_bonus_damage: float = 0.0, p_leaves_hazard: bool = false) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 	for i in range(ORE_SURGE_FRAGMENT_COUNT):
@@ -971,7 +971,7 @@ const CINDERSTORM_SPEED: float = 220.0
 const CINDERSTORM_LIFETIME: float = 0.5
 
 func _spawn_cinderstorm_motes(direct_target: ElementalCombatant, attacker: Node) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 
@@ -1028,7 +1028,7 @@ const STEAM_CLOUD_BASE_STUN: float = 0.3
 const STEAM_CLOUD_THUA_STUN: float = 0.5
 
 func _spawn_steam_cloud(thua: bool, attacker: Node) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 	var cloud := SteamCloud.new()
@@ -1176,7 +1176,7 @@ const IGNITE_DART_SPEED: float = 260.0
 const IGNITE_DART_LIFETIME: float = 0.6
 
 func cast_apply_projectile(element: StringName, charge: int, direction: Vector2) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 	var dart := SkillProjectile.new()
@@ -1230,7 +1230,7 @@ func cast_area_burst(element: StringName, radius: float, damage: float = 0.0, co
 
 
 func cast_projectile_fan(element: StringName, charge: int, direction: Vector2, projectile_count: int, spread_deg: float, damage: float, speed: float, lifetime: float, pierce: bool, shred_amount: float) -> void:
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
 	var count := maxi(1, projectile_count)

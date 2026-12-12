@@ -54,7 +54,7 @@ func _impact() -> void:
 	_target.status.apply(Elements.THO, 1)
 
 	# 3. Radial fragment burst — same even-spread loop as _spawn_ore_surge_fragments.
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(self)
 	if scene_root == null:
 		return
 	for i in FRAGMENT_COUNT:

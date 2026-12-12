@@ -8,6 +8,7 @@ extends GutTest
 ## test_elemental_combatant_skills.gd).
 
 const CombatantOwner := preload("res://test/helpers/combatant_owner.gd")
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
 
 var caster: ElementalCombatant
 
@@ -16,6 +17,12 @@ func before_each():
 	caster = ElementalCombatant.new()
 	caster.show_debug_readout = false
 	add_child_autofree(caster)
+
+
+func after_each() -> void:
+	Input.action_release("skill_1")
+	Input.action_release("skill_2")
+	await get_tree().process_frame
 
 
 ## Builds an owner Node exposing `elemental` (duck-typed, same
@@ -42,6 +49,55 @@ func _make_dart(element: StringName, charge: int, attacker: Node) -> SkillProjec
 	dart.attacker = attacker
 	add_child_autofree(dart)
 	return dart
+
+
+func _add_terrain(layer: int, position: Vector2) -> StaticBody2D:
+	var terrain := StaticBody2D.new()
+	terrain.collision_layer = layer
+	terrain.collision_mask = 0
+	terrain.position = position
+	var collision := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(4.0, 100.0)
+	collision.shape = shape
+	terrain.add_child(collision)
+	add_child_autofree(terrain)
+	return terrain
+
+
+func test_projectile_expires_when_its_motion_ray_hits_solid_terrain() -> void:
+	_add_terrain(WorldMotionScript.SOLID, Vector2(30.0, 500.0))
+	var dart := SkillProjectile.new()
+	dart.position = Vector2(0.0, 500.0)
+	dart.direction = Vector2.RIGHT
+	dart.speed = 100.0
+	dart.lifetime = 5.0
+	add_child_autofree(dart)
+	dart.set_physics_process(false)
+	await get_tree().physics_frame
+
+	dart._physics_process(0.5)
+
+	assert_true(dart.is_queued_for_deletion())
+	assert_lt(dart.global_position.x, 30.0)
+
+
+func test_flying_projectile_passes_through_one_way_terrain() -> void:
+	_add_terrain(WorldMotionScript.ONE_WAY, Vector2(30.0, 500.0))
+	var dart := SkillProjectile.new()
+	dart.position = Vector2(0.0, 500.0)
+	dart.direction = Vector2.RIGHT
+	dart.speed = 100.0
+	dart.lifetime = 5.0
+	add_child_autofree(dart)
+	dart.set_physics_process(false)
+	await get_tree().physics_frame
+	dart.position = Vector2(0.0, 500.0)
+
+	dart._physics_process(0.5)
+
+	assert_false(dart.is_queued_for_deletion())
+	assert_almost_eq(dart.global_position.x, 50.0, 0.01)
 
 
 func test_hit_resolves_through_the_full_reaction_pipeline():

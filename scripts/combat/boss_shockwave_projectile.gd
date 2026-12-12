@@ -12,9 +12,9 @@ func _init() -> void:
 	lifetime = 2.5
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var previous_position := global_position
-	super._process(delta)
+	super._physics_process(delta)
 	if is_queued_for_deletion():
 		return
 
@@ -56,7 +56,7 @@ func _spawn_ground_spark(at_position: Vector2) -> void:
 	particles.burst_intensity = 1.4
 	particles.add_to_group("boss_shockwave_sparks")
 
-	var scene_root := get_tree().current_scene
+	var scene_root := RunManager.get_room_effect_parent(self)
 	if scene_root == null:
 		scene_root = get_parent()
 	if scene_root == null:

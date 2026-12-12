@@ -57,6 +57,22 @@ var _room_start_hp: float = 0.0
 var _room_start_qi_earned: float = 0.0
 var _room_start_qi_spent: float = 0.0
 
+func get_room_effect_parent(source: Node = null) -> Node:
+	var ancestor := source
+	while ancestor != null:
+		if ancestor is RoomController:
+			return ancestor
+		ancestor = ancestor.get_parent()
+
+	if _run_active and _current_room != null and is_instance_valid(_current_room):
+		return _current_room
+
+	var scene_root := get_tree().current_scene
+	if scene_root != null:
+		return scene_root
+	return null
+
+
 func consume_pending_loadout(player: Player) -> void:
 	if pending_weapon_path != "":
 		var w := load(pending_weapon_path) as WeaponStats

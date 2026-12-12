@@ -67,7 +67,7 @@ func _on_expired() -> void:
 	if leaves_hazard_on_expiry:
 		var CaltropScript := load("res://scripts/reactions/caltrop.gd")
 		if CaltropScript:
-			var scene_root := get_tree().current_scene
+			var scene_root := RunManager.get_room_effect_parent(self)
 			if scene_root != null:
 				CaltropScript.spawn(scene_root, global_position, attacker)
 	queue_free()
