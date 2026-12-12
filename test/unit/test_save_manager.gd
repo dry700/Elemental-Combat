@@ -75,6 +75,15 @@ func test_save_and_load_in_progress_run_round_trips():
 	assert_almost_eq(loaded["elapsed_sec"], 55.5, 0.01)
 	assert_eq(loaded["player"]["current_health"], 42.0)
 
+func test_loadout_rolled_persists_and_defaults_false():
+	SaveManager.save_in_progress_run(["res://a.tscn"], 0, {}, 1.0, {}, {}, 1, {}, true)
+	var rolled_save: Dictionary = SaveManager.load_in_progress_run()
+	assert_true(rolled_save["loadout_rolled"])
+
+	SaveManager.save_in_progress_run(["res://a.tscn"], 0, {}, 1.0)
+	var legacy_compatible_save: Dictionary = SaveManager.load_in_progress_run()
+	assert_false(legacy_compatible_save["loadout_rolled"])
+
 func test_clear_in_progress_run_removes_it():
 	SaveManager.save_in_progress_run(["res://a.tscn"], 0, {}, 0.0)
 	SaveManager.clear_in_progress_run()

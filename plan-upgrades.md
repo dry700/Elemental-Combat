@@ -1,6 +1,6 @@
 # Plan: Playstyle Upgrades
 
-Status: **implementation in progress.** Steps 1–5 are implemented and verified; later HUD and closeout work remains. Every number is a placeholder to tune in playtesting.
+Status: **implementation complete; playtest tuning pending.** Steps 1–6 are implemented and the automated suite is green. Step 7 gameplay tuning remains. Every number is a placeholder to tune in playtesting.
 Where these are bought: the shop's Upgrade station (see [plan-shop-and-skills.md](docs/plan-shop-and-skills.md)), next to Weapon Might, Vitality, Restore and the reaction ranks.
 
 ---
@@ -142,8 +142,8 @@ Perfect multiplier: set in `Player._configure_hitbox_for_current_swing()` (arrow
 3. Perfect Hit threshold upgrades: Streak, Aerial, Point-blank, Range control, Execute, Evasion, with the shared multiplier helper.
 4. Finisher upgrade (heavy hold time).
 5. Control and Slow Burn helpers in `ElementalCombatant`. **[Done — player-sourced effect scaling is applied after CC resistance; Slow Burn affects reaction/skill DoTs, scales Wildfire Overload, and rank 2 spreads half-strength burns without adding Overgrowth tags. Focused tests and the full suite pass.]**
-6. HUD cards, equipped-weapon filtering, purchase handling, grouped Stats / Reactions / Playstyle offers, and the playtest panel selector. **[Implementation in place; verification pending.]**
-7. Tests, then a playtest pass to tune numbers and costs.
+6. HUD cards, equipped-weapon filtering, purchase handling, grouped Stats / Reactions / Playstyle offers, the playtest panel selector, and the four-card shop layout with a 5 Qi refresh. **[Done; user confirmed the shop step is okay.]**
+7. Run the focused and full test suites, then do a playtest pass to tune numbers and costs. **[Automated verification done: focused shop tests 14/14; full suite 475/475, 3,000 assertions. Human gameplay tuning remains.]**
 
 Docs to update when built: Design.md (new upgrade section and the read-site list in §4.8.3), plan.md, README, and the Qi economy numbers.
 

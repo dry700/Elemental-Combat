@@ -148,7 +148,17 @@ func get_run_history() -> Array:
 
 ## --- Mid-run save/resume ---
 
-func save_in_progress_run(sequence: Array, current_index: int, player_state: Dictionary, elapsed_sec: float, map_structure: Dictionary = {}, upgrade_state: Dictionary = {}, loop: int = 1, shop_state: Dictionary = {}) -> bool:
+func save_in_progress_run(
+	sequence: Array,
+	current_index: int,
+	player_state: Dictionary,
+	elapsed_sec: float,
+	map_structure: Dictionary = {},
+	upgrade_state: Dictionary = {},
+	loop: int = 1,
+	shop_state: Dictionary = {},
+	loadout_rolled: bool = false
+) -> bool:
 	_data["in_progress_run"] = {
 		"sequence": sequence,
 		"current_index": current_index,
@@ -158,6 +168,7 @@ func save_in_progress_run(sequence: Array, current_index: int, player_state: Dic
 		"upgrade_state": upgrade_state,
 		"loop": loop,
 		"shop_state": shop_state,
+		"loadout_rolled": loadout_rolled,
 	}
 	return _save_to_disk()
 

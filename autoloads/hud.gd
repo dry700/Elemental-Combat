@@ -96,6 +96,7 @@ var _active_weapon_pickup: WeaponPickup = null
 var _active_skill_pickup: SkillPickup = null
 var _active_rune_pickup: Node = null
 var _active_shop_station = null
+var _active_loadout_station = null
 var _active_room_exit: RoomExit = null
 
 ## --- Pickup selection overlay state ---
@@ -131,6 +132,7 @@ var _upgrade_card_selected_style: StyleBoxFlat
 var _upgrade_menu_active: bool = false
 var _upgrade_menu_selected_index: int = 0
 var _upgrade_menu_category: int = ShopStation.Category.UPGRADE
+var _upgrade_purchase_in_progress: bool = false
 var _shop_stock_room_id: int = 0
 var _shop_offer_stock: Dictionary = {}
 var _pending_shop_offer: Dictionary = {}
@@ -140,7 +142,9 @@ var _debug_room_clear_state: bool = false
 ## Each entry is a Dictionary: {type, label, desc, cost, pair, favored}
 var _all_upgrade_options: Array[Dictionary] = []
 var _upgrade_page_offset: int = 0  ## First visible option index.
-const UPGRADE_CARDS_VISIBLE: int = 3  ## Physical card count — unchanged.
+const UPGRADE_CARDS_VISIBLE: int = 4
+const UPGRADE_SHOP_RANDOM_COUNT: int = 3
+const UPGRADE_SHOP_REFRESH_COST: int = 5
 var _pause_menu_active: bool = false
 var _pause_overlay: Control
 var _pause_weapon_cards: Array[PickupCard] = []
@@ -702,6 +706,11 @@ func _refresh_active_pickups() -> void:
 		if node.get("_player_in_range") != null:
 			_active_shop_station = node
 			break
+	_active_loadout_station = null
+	for node in get_tree().get_nodes_in_group("loadout_stations"):
+		if node.get("_player_in_range") != null:
+			_active_loadout_station = node
+			break
 	_active_room_exit = null
 	for node in get_tree().get_nodes_in_group("room_exits"):
 		var room_exit := node as RoomExit
@@ -974,7 +983,9 @@ func _handle_pickup_overlay_input() -> void:
 		if _can_open_overlay():
 			var pickup = _active_weapon_pickup if _active_weapon_pickup != null else (_active_skill_pickup if _active_skill_pickup != null else _active_rune_pickup)
 			if pickup == null:
-				if _active_shop_station == null and _active_room_exit != null and Input.is_action_just_pressed("pickup"):
+				if _active_loadout_station != null and Input.is_action_just_pressed("pickup"):
+					_active_loadout_station.request_use()
+				elif _active_shop_station == null and _active_room_exit != null and Input.is_action_just_pressed("pickup"):
 					_active_room_exit.request_enter()
 				if _inspect_active and (_active_rune_pickup == null or _active_rune_pickup.get("_player_in_range") == null):
 					_inspect_active = false
@@ -1094,7 +1105,7 @@ func _build_upgrade_menu(root: Control) -> void:
 
 	var bg_panel := PanelContainer.new()
 	bg_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg_panel.custom_minimum_size = Vector2(1040.0 * UI_SCALE, 480.0 * UI_SCALE)
+	bg_panel.custom_minimum_size = Vector2(1104.0 * UI_SCALE, 480.0 * UI_SCALE)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.07, 0.09, 0.97)
 	style.border_color = Color(0.55, 0.8, 1.0, 0.85)
@@ -1130,8 +1141,22 @@ func _build_upgrade_menu(root: Control) -> void:
 
 	_upgrade_card_style = _make_upgrade_card_style(Color(0.12, 0.14, 0.18), Color(0.34, 0.39, 0.46))
 	_upgrade_card_selected_style = _make_upgrade_card_style(Color(0.12, 0.22, 0.3), Color(0.45, 0.82, 1.0))
-	for index in 3:
+	for index in UPGRADE_CARDS_VISIBLE:
 		var card = preload("res://scenes/ui/upgrade_card.tscn").instantiate()
+		card.custom_minimum_size = Vector2(120, 180)
+		var card_margin := card.get_node("MarginContainer") as MarginContainer
+		card_margin.add_theme_constant_override("margin_left", 4)
+		card_margin.add_theme_constant_override("margin_right", 4)
+		card_margin.add_theme_constant_override("margin_top", 4)
+		card_margin.add_theme_constant_override("margin_bottom", 4)
+		var card_vbox := card.get_node("MarginContainer/VBox") as VBoxContainer
+		card_vbox.add_theme_constant_override("separation", 5)
+		var card_title := card.get_node("MarginContainer/VBox/Title") as Label
+		card_title.add_theme_font_size_override("font_size", 16)
+		var card_icon := card.get_node("MarginContainer/VBox/IconBackground") as ColorRect
+		card_icon.custom_minimum_size = Vector2(52, 52)
+		var card_description := card.get_node("MarginContainer/VBox/Description") as Label
+		card_description.add_theme_font_size_override("font_size", 13)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		card.gui_input.connect(_on_upgrade_option_gui_input.bind(index))
 		card_row.add_child(card)
@@ -1155,8 +1180,8 @@ func _build_upgrade_menu(root: Control) -> void:
 	var hint := Label.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", int(20 * UI_SCALE))
-	hint.text = "W / S or arrows to browse  •  Use Previous / Next for a page  •  F to buy  •  Esc / Tab to close"
+	hint.add_theme_font_size_override("font_size", int(24 * UI_SCALE))
+	hint.text = "W / S or arrows to browse  •  F to buy  •  Esc / Tab to close"
 	vbox.add_child(hint)
 
 	_update_upgrade_menu_visuals()
@@ -1296,11 +1321,24 @@ func _confirm_upgrade_selection() -> void:
 	if not _upgrade_menu_active or _all_upgrade_options.is_empty():
 		return
 	var opt := _all_upgrade_options[_upgrade_menu_selected_index]
+	if str(opt.get("type", "")) == "refresh_upgrades":
+		if UpgradeManager.spend_qi(UPGRADE_SHOP_REFRESH_COST):
+			var previous_offers: Array[Dictionary] = []
+			for index in UPGRADE_SHOP_RANDOM_COUNT:
+				previous_offers.append(_all_upgrade_options[index])
+			_rebuild_all_upgrade_options(previous_offers)
+			_upgrade_menu_selected_index = UPGRADE_SHOP_RANDOM_COUNT
+			_upgrade_page_offset = 0
+			if RunManager != null:
+				RunManager.save_mid_run()
+		_update_upgrade_menu_visuals()
+		return
 	if str(opt.get("type", "")).begins_with("shop_"):
 		_open_shop_offer(opt)
 		_update_upgrade_menu_visuals()
 		return
 	var purchased := false
+	_upgrade_purchase_in_progress = true
 	match opt.get("type", ""):
 		"weapon":
 			purchased = UpgradeManager.purchase_weapon_might()
@@ -1330,10 +1368,9 @@ func _confirm_upgrade_selection() -> void:
 			var offered_rank := int(opt.get("rank", 0))
 			if offered_rank == UpgradeManager.playstyle_rank(playstyle_id) + 1:
 				purchased = UpgradeManager.purchase_playstyle(playstyle_id)
+	_upgrade_purchase_in_progress = false
 	if purchased:
-		_rebuild_all_upgrade_options()
-		_upgrade_menu_selected_index = 0
-		_upgrade_page_offset = 0
+		_all_upgrade_options[_upgrade_menu_selected_index]["purchased"] = true
 		if RunManager != null:
 			RunManager.save_mid_run()
 	_update_upgrade_menu_visuals()
@@ -1616,7 +1653,40 @@ func _open_shop_offer(offer: Dictionary) -> void:
 
 ## Builds and randomizes available upgrades so reaction offers can appear
 ## alongside the repeatable stat and healing upgrades on the first card page.
-func _rebuild_all_upgrade_options() -> void:
+func _rebuild_all_upgrade_options(excluded_offers: Array[Dictionary] = []) -> void:
+	var upgrade_pool := _build_upgrade_option_pool()
+	if not excluded_offers.is_empty():
+		var excluded_keys: Array[String] = []
+		for offer in excluded_offers:
+			excluded_keys.append(_upgrade_offer_key(offer))
+		var new_pool: Array[Dictionary] = []
+		for offer in upgrade_pool:
+			if not excluded_keys.has(_upgrade_offer_key(offer)):
+				new_pool.append(offer)
+		if new_pool.size() >= UPGRADE_SHOP_RANDOM_COUNT:
+			upgrade_pool = new_pool
+	upgrade_pool.shuffle()
+	_all_upgrade_options.clear()
+	for index in mini(UPGRADE_SHOP_RANDOM_COUNT, upgrade_pool.size()):
+		_all_upgrade_options.append(upgrade_pool[index])
+	_all_upgrade_options.append({
+		"type": "refresh_upgrades",
+		"label": "REFRESH",
+		"desc": "Reroll the three upgrade cards\nCost: %d Qi" % UPGRADE_SHOP_REFRESH_COST,
+		"cost": UPGRADE_SHOP_REFRESH_COST,
+	})
+
+
+func _upgrade_offer_key(offer: Dictionary) -> String:
+	return "%s|%s|%s|%s" % [
+		str(offer.get("type", "")),
+		str(offer.get("pair", [])),
+		str(offer.get("favored", &"")),
+		str(offer.get("playstyle_id", &"")),
+	]
+
+
+func _build_upgrade_option_pool() -> Array[Dictionary]:
 	_all_upgrade_options.clear()
 
 	var weapon_rank := int(maxf(0.0, (UpgradeManager.weapon_might_multiplier() - 1.0) * 10.0))
@@ -1709,6 +1779,7 @@ func _rebuild_all_upgrade_options() -> void:
 			})
 
 	_append_playstyle_upgrade_options()
+	return _all_upgrade_options.duplicate()
 
 
 func _append_playstyle_upgrade_options() -> void:
@@ -1740,6 +1811,8 @@ func _append_playstyle_upgrade_options() -> void:
 
 func _on_playstyle_ranks_changed() -> void:
 	if not _upgrade_menu_active or _upgrade_menu_category != ShopStation.Category.UPGRADE:
+		return
+	if _upgrade_purchase_in_progress:
 		return
 	_rebuild_all_upgrade_options()
 	if _all_upgrade_options.is_empty():

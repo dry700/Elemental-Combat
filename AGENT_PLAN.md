@@ -18,6 +18,7 @@ This is the working checklist for the project. It remains intentionally lightwei
 ## Phase order
 
 P0 â†’ P1 â†’ P2 â†’ P3 â†’ P4 â†’ P5 â†’ P6 â†’ P7 â†’ P8 â†’ P9 â†’ P10 â†’ P11 â†’ P12 â†’ P13 (Perfect Hit) â†’ P14 (Skill system) â†’ Shop & Skills Expansion (docs/plan-shop-and-skills.md) â†’ P15 (Boss Overhaul: Thá»• NgÆ°u, plan-boss.md) â†’ P16 (Skills Rework, plan-skills.md) â†’ P17 (Playstyle Upgrades, plan-upgrades.md)
+P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Projectiles and Reaction Objects, plan-physics.md) is active at the user's direction.
 
 ## Playstyle Upgrades (plan-upgrades.md)
 
@@ -28,8 +29,33 @@ P0 â†’ P1 â†’ P2 â†’ P3 â†’ P4 â†’ P5 â†’ P6 â†
 - [x] Step 3: Perfect Hit threshold upgrades (Streak, Aerial, Point-blank, Range control, Execute, Evasion) and shared `Player._effective_perfect_multiplier()` helper (1.25 floor).
 - [x] Step 4: Finisher upgrade (heavy hold time scaling gated on `FINISHER` weapons).
 - [x] Step 5: Control and Slow Burn helpers in `ElementalCombatant` (player-sourced scaling, rank 2 Slow Burn spread, Wildfire Overload scaling). Verified by focused effect tests and the full GUT suite (474 tests, 2,985 assertions).
-- [ ] Step 6: HUD cards, equipped-weapon filtering, grouped layout, purchase handling, and playtest panel selector. Implementation is in place; verification pending.
-- [ ] Step 7: Automated tests, doc updates (`Design.md`, `plan.md`, `README.md`, Qi economy), and playtest tuning.
+- [x] Step 6: HUD cards, equipped-weapon filtering, grouped layout, purchase handling, playtest panel selector, and four-card shop with 5 Qi refresh.
+- [ ] Step 7: Automated verification is green (475/475 tests, 3,000 assertions); in-game balance tuning remains.
+
+## Start Room, Loadout Randomizer, and Tutorial Merge (plan-start-room.md)
+
+### Status
+- [x] Design is drafted and tracked in `plan-start-room.md`.
+- [x] Step 1: Implement shared loadout pools and deterministic random loadout roller. Unit suite passes (226/226 tests, 2,001 assertions).
+- [x] Steps 2–4: Add the loadout station, Start Room/tutorial variants, and HUD interaction. Integration suite passes (260/260 tests, 1,078 assertions).
+- [x] Debug access: the F12 playtest panel can open the Start Room tutorial and set Stage 0, 1, or 2. Unit/integration suites pass.
+- [x] Step 5: Add RunManager flow, room accounting, and Start Room death handling. Unit suite passes (229/229 tests, 2,009 assertions); integration suite passes (263/263 tests, 1,092 assertions).
+- [x] Step 6: Persist and restore `loadout_rolled` state. Unit suite passes (230/230 tests, 2,011 assertions); integration suite passes (265/265 tests, 1,105 assertions), including rolled and legacy Start Room resume.
+- [x] Step 7: Route fresh runs through the Start Room and retire the old tutorial flow.
+- [x] Add focused tests, run the full suite, and reconcile docs. Full GUT suite passes (495/495 tests, 3,116 assertions).
+- [ ] Manual verification: fresh/completed profiles, resume after rolling, and loop 2 bypass.
+
+## Physics for Projectiles and Reaction Objects (plan-physics.md)
+
+### Status
+- [x] Design and implementation phases are drafted in `plan-physics.md`.
+- [x] Phase 1: Fix prerequisite reaction-object ownership; move projectile and shockwave updates to physics ticks; add the `WorldMotion` foundation. Full GUT suite passes (497 tests, 3,128 assertions).
+- [x] Phase 2: Add persistent projectile velocity, terrain-hit expiry, and one-way-platform pass-through. Full GUT suite passes (499 tests, 3,132 assertions).
+- [ ] Phase 3: Add gravity, landing, and resting behavior for reaction objects.
+- [ ] Phase 4: Add fragment arcs/bounces and bow effective range.
+- [ ] Phase 5: Tune grounded hazards and snap reaction zones to the floor.
+- [ ] Phase 6: Decide and implement optional moving-platform carry.
+- [ ] Phase 7: Run focused/full tests and manual playtest per `plan-physics.md`.
 
 ## Skills Rework (plan-skills.md)
 
@@ -59,7 +85,7 @@ P0 â†’ P1 â†’ P2 â†’ P3 â†’ P4 â†’ P5 â†’ P6 â†
 - [x] Give boss melee, charge, rock, and shockwave hits heavy-weight impact feedback; verify hit data and melee configuration.
 - [x] Make Thá»• NgÆ°u intangible during passive invulnerability windows and restore body collision when the window ends.
 - [x] Add element-reactive motion ribbon trail and fading afterimage shadows for the boss charge attack.
-- [ ] Tune and verify the boss interactively.
+- [x] Tune and verify the boss interactively.
 
 ## Shop & Skills Expansion (docs/plan-shop-and-skills.md)
 
@@ -275,4 +301,4 @@ P0 â†’ P1 â†’ P2 â†’ P3 â†’ P4 â†’ P5 â†’ P6 â†
 
 ## Immediate next action
 
-- Complete Step 6 of Playstyle Upgrades (`plan-upgrades.md`): verify the upgrade HUD and playtest controls, then record results. Steps 1–5 are implemented; Step 6 is in progress. P16 Step 8b (design and add the new Mộc and Kim active skills) and Step 10 armor buffer verification remain deferred/open; interactive tuning remains pending human playtest.
+- Continue P19 with Phase 3 of `plan-physics.md`: add gravity, landing, and resting behavior for reaction objects. P18 manual verification, P17 balance tuning, P16 Step 8b, and P16 Step 10 armor-buffer verification remain deferred/open.

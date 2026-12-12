@@ -207,13 +207,13 @@ elemental_roguelike/
 │   ├── enemies/                     <- boss.gd, patrol_dummy.gd, test_dummy.gd
 │   ├── player/player.gd             <- Player (CharacterBody2D)
 │   └── world/
-│       ├── rooms/                   <- procedural_room, room_boss
-│       ├── tutorial_room.tscn
+│       ├── rooms/                   <- procedural_room, room_boss, start_room
 │       └── procedural_run.tscn
 ├── scripts/
 │   ├── combat/                      <- projectiles, hitbox, hurtbox, VFX
 │   ├── items/
 │   │   ├── rune_pickup.gd           <- RunePickup (Area2D)
+│   │   ├── loadout_station.gd       <- Start Room loadout roll interaction
 │   │   ├── weapon_pickup.gd
 │   │   └── skill_pickup.gd
 │   ├── reactions/
@@ -236,7 +236,7 @@ elemental_roguelike/
 │   ├── visuals/
 │   └── world/
 │       ├── room_controller.gd       <- room-clear drop logic
-│       └── tutorial_room.gd
+│       └── start_room.gd            <- merged Start Room/tutorial flow
 └── test/
     ├── helpers/                     <- save_test_isolation.gd
     ├── unit/                        <- 20 unit test files

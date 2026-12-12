@@ -6,6 +6,7 @@ A Godot 4.7 action-combat roguelike built around elemental reactions, charge res
 
 The project is beyond the initial prototype stage. The verified codebase includes:
 
+- Fresh loop-1 runs start in the Start Room; F rolls the loadout, then the tutorial opens if it has not been completed
 - Armor mitigation and `ArmorBuffEffect`
 - Delayed player death and run-loss tracking
 - Shared `CCResistance` handling for control effects
@@ -36,7 +37,7 @@ P14 (Skill system expansion) is implemented. The implementation matches the desi
 - Dodge: Left Shift
 - Attack: left click / right click
 - Skills: Q / E
-- Pickup / Shop interaction: F (proximity-driven; pickups prioritize over shop station)
+- Pickup / Shop / Loadout Station interaction: F (proximity-driven; pickups prioritize)
 - Choose slot / Swap: Tab
 - Inspect rune: I
 
@@ -46,11 +47,11 @@ Run the full suite in headless mode with:
 
 `& "E:\game-engine\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe" --headless --path "E:\FYP\elemental_roguelike\elemental_roguelike" -s addons/gut/gut_cmdln.gd -gdir=res://test -ginclude_subdirs -gexit`
 
-Current verification status: 287/287 tests passed, 1,841 assertions, 0 failures, 2 expected headless warnings. Godot also reports headless shutdown resource-leak diagnostics.
+Current verification status: 495/495 tests passed, 3,116 assertions, 0 failures. Godot reports existing headless shutdown resource diagnostics.
 
 ## Save data
 
-Save data is handled by `SaveManager` and includes meta-progression, run history, and in-progress run state (including the procedural map layout, loop count, and active upgrade state). Qi and purchased ranks remain per-run state and are intentionally excluded from persistent meta-progression.
+Save data is handled by `SaveManager` and includes meta-progression, run history, and in-progress run state (including the procedural map layout, loop count, active upgrade state, and whether the Start Room loadout has been rolled). Qi and purchased ranks remain per-run state and are intentionally excluded from persistent meta-progression.
 
 ## Design and planning docs
 

@@ -46,6 +46,48 @@ func _find_upgrade_option_index(hud: Hud, upgrade_type: String, pair: Array = []
 	return -1
 
 
+func _force_upgrade_offer(
+		hud: Hud,
+		upgrade_type: String,
+		pair: Array = [],
+		favored: StringName = &"",
+		slot: int = 0) -> int:
+	var pool: Array[Dictionary] = hud._build_upgrade_option_pool()
+	var target: Dictionary = {}
+	for option in pool:
+		if option.get("type") != upgrade_type:
+			continue
+		if not pair.is_empty() and option.get("pair") != pair:
+			continue
+		if favored != &"" and option.get("favored") != favored:
+			continue
+		target = option
+		break
+	if target.is_empty():
+		return -1
+	var offers: Array[Dictionary] = []
+	for card_index in Hud.UPGRADE_SHOP_RANDOM_COUNT:
+		if card_index == slot:
+			offers.append(target)
+			continue
+		for option in pool:
+			if option == target or offers.has(option):
+				continue
+			offers.append(option)
+			break
+	offers.append({
+		"type": "refresh_upgrades",
+		"label": "REFRESH",
+		"desc": "Reroll the three upgrade cards\nCost: 5 Qi",
+		"cost": 5,
+	})
+	hud._all_upgrade_options = offers
+	hud._upgrade_menu_selected_index = 0
+	hud._upgrade_page_offset = 0
+	hud._update_upgrade_menu_visuals()
+	return slot
+
+
 func test_shop_station_opens_upgrade_menu_with_pickup_action() -> void:
 	var hud := get_node_or_null("/root/Hud")
 	assert_not_null(hud)
@@ -140,7 +182,7 @@ func test_upgrade_shop_purchases_weapon_might() -> void:
 	_open_upgrade_shop_for_test(hud)
 	assert_true(hud.is_upgrade_menu_active())
 	assert_true(hud.has_method("_confirm_upgrade_selection"))
-	var weapon_index := _find_upgrade_option_index(hud, "weapon")
+	var weapon_index := _force_upgrade_offer(hud, "weapon")
 	assert_true(weapon_index >= 0)
 	hud._set_upgrade_selection(weapon_index)
 	hud._confirm_upgrade_selection()
@@ -154,30 +196,53 @@ func test_room_clear_shop_allows_multiple_purchases_without_refresh() -> void:
 	UpgradeManager.award_qi(90.0)
 	_open_upgrade_shop_for_test(hud)
 	assert_true(hud.is_upgrade_menu_active())
-	assert_true(hud._all_upgrade_options.size() > 3)
-	assert_false(hud._all_upgrade_options.any(func(option): return option.get("type") == "refresh"))
+	assert_eq(hud._all_upgrade_options.size(), 4)
+	assert_eq(hud._all_upgrade_options[3].get("type"), "refresh_upgrades")
+	assert_eq(hud._all_upgrade_options[3].get("cost"), 5)
+	var pool: Array[Dictionary] = hud._build_upgrade_option_pool()
+	for index in Hud.UPGRADE_SHOP_RANDOM_COUNT:
+		assert_true(pool.any(func(option): return option == hud._all_upgrade_options[index]))
 
-	var visible_reaction := false
-	for index in Hud.UPGRADE_CARDS_VISIBLE:
-		if hud._is_reaction_upgrade(hud._all_upgrade_options[index]):
-			visible_reaction = true
-	assert_true(visible_reaction, "a reaction upgrade should appear on the first card page")
-
-	var weapon_index := _find_upgrade_option_index(hud, "weapon")
-	assert_true(weapon_index >= 0)
+	var weapon_index := _force_upgrade_offer(hud, "weapon")
+	assert_gte(weapon_index, 0)
+	var vitality_pool: Array[Dictionary] = hud._build_upgrade_option_pool()
+	for option in vitality_pool:
+		if option.get("type") == "vitality":
+			hud._all_upgrade_options[1] = option
+			break
+	hud._update_upgrade_menu_visuals()
 	hud._set_upgrade_selection(weapon_index)
 	hud._confirm_upgrade_selection()
 	assert_true(hud.is_upgrade_menu_active())
 	assert_eq(UpgradeManager.weapon_might_multiplier(), 1.1)
+	assert_true(hud._all_upgrade_options[weapon_index].get("purchased", false))
 
 	var vitality_index := _find_upgrade_option_index(hud, "vitality")
-	assert_true(vitality_index >= 0)
+	assert_gte(vitality_index, 0)
 	hud._set_upgrade_selection(vitality_index)
 	hud._confirm_upgrade_selection()
 	assert_true(hud.is_upgrade_menu_active())
 	assert_eq(UpgradeManager.vitality_hp_bonus(), 10.0)
 
 	assert_eq(UpgradeManager.qi, 50.0)
+
+
+func test_refresh_costs_five_qi_and_replaces_the_three_upgrade_cards() -> void:
+	var hud := get_node_or_null("/root/Hud")
+	assert_not_null(hud)
+	UpgradeManager.award_qi(5.0)
+	_open_upgrade_shop_for_test(hud)
+	var old_offers: Array[Dictionary] = []
+	for index in Hud.UPGRADE_SHOP_RANDOM_COUNT:
+		old_offers.append(hud._all_upgrade_options[index])
+	hud._set_upgrade_selection(3)
+	hud._confirm_upgrade_selection()
+	assert_eq(UpgradeManager.qi, 0.0)
+	assert_eq(hud._all_upgrade_options.size(), 4)
+	assert_eq(hud._all_upgrade_options[3].get("type"), "refresh_upgrades")
+	for index in Hud.UPGRADE_SHOP_RANDOM_COUNT:
+		for old_offer in old_offers:
+			assert_ne(hud._all_upgrade_options[index], old_offer)
 
 
 func test_restore_card_heals_thirty_percent_and_charges_escalating_cost() -> void:
@@ -187,7 +252,7 @@ func test_restore_card_heals_thirty_percent_and_charges_escalating_cost() -> voi
 	UpgradeManager.award_qi(30.0)
 	_open_upgrade_shop_for_test(hud)
 
-	var restore_index := _find_upgrade_option_index(hud, "restore")
+	var restore_index := _force_upgrade_offer(hud, "restore")
 	assert_true(restore_index >= 0)
 	hud._set_upgrade_selection(restore_index)
 	hud._confirm_upgrade_selection()
@@ -195,9 +260,12 @@ func test_restore_card_heals_thirty_percent_and_charges_escalating_cost() -> voi
 	assert_almost_eq(player.current_health, 80.0, 0.01)
 	assert_eq(UpgradeManager.restore_uses(), 1)
 	assert_eq(UpgradeManager.qi, 10.0)
-	var next_restore_index := _find_upgrade_option_index(hud, "restore")
-	assert_true(next_restore_index >= 0)
-	var next_restore: Dictionary = hud._all_upgrade_options[next_restore_index]
+	var next_restore_pool: Array[Dictionary] = hud._build_upgrade_option_pool()
+	var next_restore: Dictionary = {}
+	for option in next_restore_pool:
+		if option.get("type") == "restore":
+			next_restore = option
+			break
 	assert_eq(next_restore.get("cost"), 30.0)
 	assert_true(str(next_restore.get("desc")).contains("Used 1 times"))
 
@@ -207,7 +275,7 @@ func test_restore_at_full_health_does_not_charge() -> void:
 	assert_not_null(hud)
 	UpgradeManager.award_qi(30.0)
 	_open_upgrade_shop_for_test(hud)
-	var restore_index := _find_upgrade_option_index(hud, "restore")
+	var restore_index := _force_upgrade_offer(hud, "restore")
 	assert_true(restore_index >= 0)
 	hud._set_upgrade_selection(restore_index)
 
@@ -226,12 +294,7 @@ func test_room_clear_ui_purchases_sinh_rank_one_and_favored_rank_two() -> void:
 	UpgradeManager.award_qi(100.0)
 	_open_upgrade_shop_for_test(hud)
 
-	var rank_one_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank1" and option.get("pair") == pair:
-			rank_one_index = index
-			break
+	var rank_one_index := _force_upgrade_offer(hud, "sinh_rank1", pair)
 	assert_true(rank_one_index >= 0)
 	hud._set_upgrade_selection(rank_one_index)
 	hud._confirm_upgrade_selection()
@@ -239,12 +302,7 @@ func test_room_clear_ui_purchases_sinh_rank_one_and_favored_rank_two() -> void:
 	assert_eq(UpgradeManager.qi, 75.0)
 
 	var generated_element := Elements.sinh_generated_element(pair)
-	var rank_two_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank2" and option.get("pair") == pair and option.get("favored") == generated_element:
-			rank_two_index = index
-			break
+	var rank_two_index := _force_upgrade_offer(hud, "sinh_rank2", pair, generated_element)
 	assert_true(rank_two_index >= 0)
 	hud._set_upgrade_selection(rank_two_index)
 	hud._confirm_upgrade_selection()
@@ -259,12 +317,7 @@ func test_room_clear_ui_can_purchase_the_other_sinh_favor_choice() -> void:
 	UpgradeManager.award_qi(80.0)
 	_open_upgrade_shop_for_test(hud)
 
-	var rank_one_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank1" and option.get("pair") == pair:
-			rank_one_index = index
-			break
+	var rank_one_index := _force_upgrade_offer(hud, "sinh_rank1", pair)
 	assert_true(rank_one_index >= 0)
 	hud._set_upgrade_selection(rank_one_index)
 	hud._confirm_upgrade_selection()
@@ -272,13 +325,7 @@ func test_room_clear_ui_can_purchase_the_other_sinh_favor_choice() -> void:
 
 	var generated := Elements.sinh_generated_element(pair)
 	var other: StringName = pair[0] if pair[1] == generated else pair[1]
-	var other_choice_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank2" and option.get("pair") == pair \
-				and option.get("favored") == other:
-			other_choice_index = index
-			break
+	var other_choice_index := _force_upgrade_offer(hud, "sinh_rank2", pair, other)
 	assert_true(other_choice_index >= 0)
 	hud._set_upgrade_selection(other_choice_index)
 	hud._confirm_upgrade_selection()
@@ -286,19 +333,14 @@ func test_room_clear_ui_can_purchase_the_other_sinh_favor_choice() -> void:
 	assert_eq(UpgradeManager.qi, 0.0)
 
 
-func test_room_clear_ui_purchases_khac_ranks_on_later_card_page() -> void:
+func test_room_clear_ui_purchases_khac_ranks_from_a_visible_card() -> void:
 	var hud := get_node_or_null("/root/Hud")
 	assert_not_null(hud)
 	var pair: Array[StringName] = [Elements.HOA, Elements.KIM]
 	UpgradeManager.award_qi(80.0)
 	_open_upgrade_shop_for_test(hud)
 
-	var rank_one_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "khac_rank1" and option.get("pair") == pair:
-			rank_one_index = index
-			break
+	var rank_one_index := _force_upgrade_offer(hud, "khac_rank1", pair, &"", 1)
 	hud._set_upgrade_selection(rank_one_index)
 	var card_index: int = rank_one_index - hud._upgrade_page_offset
 	assert_gte(card_index, 0)
@@ -311,12 +353,7 @@ func test_room_clear_ui_purchases_khac_ranks_on_later_card_page() -> void:
 	assert_true(UpgradeManager.khac_graze_erased(pair))
 	assert_eq(UpgradeManager.qi, 55.0)
 
-	var rank_two_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "khac_rank2" and option.get("pair") == pair:
-			rank_two_index = index
-			break
+	var rank_two_index := _force_upgrade_offer(hud, "khac_rank2", pair)
 	assert_true(rank_two_index >= 0)
 	hud._set_upgrade_selection(rank_two_index)
 	hud._confirm_upgrade_selection()
@@ -340,12 +377,7 @@ func test_reaction_cards_and_hud_strip_show_owned_ranked_pairs() -> void:
 	UpgradeManager.award_qi(200.0)
 	_open_upgrade_shop_for_test(hud)
 
-	var sinh_rank_one_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank1" and option.get("pair") == sinh_pair:
-			sinh_rank_one_index = index
-			break
+	var sinh_rank_one_index := _force_upgrade_offer(hud, "sinh_rank1", sinh_pair)
 	assert_true(sinh_rank_one_index >= 0)
 	hud._set_upgrade_selection(sinh_rank_one_index)
 	var card_index: int = sinh_rank_one_index - hud._upgrade_page_offset
@@ -355,13 +387,7 @@ func test_reaction_cards_and_hud_strip_show_owned_ranked_pairs() -> void:
 	hud._confirm_upgrade_selection()
 
 	var generated_element := Elements.sinh_generated_element(sinh_pair)
-	var sinh_rank_two_index := -1
-	for index in hud._all_upgrade_options.size():
-		var option: Dictionary = hud._all_upgrade_options[index]
-		if option.get("type") == "sinh_rank2" and option.get("pair") == sinh_pair \
-				and option.get("favored") == generated_element:
-			sinh_rank_two_index = index
-			break
+	var sinh_rank_two_index := _force_upgrade_offer(hud, "sinh_rank2", sinh_pair, generated_element)
 	assert_true(sinh_rank_two_index >= 0)
 	hud._set_upgrade_selection(sinh_rank_two_index)
 	card_index = sinh_rank_two_index - hud._upgrade_page_offset
@@ -370,7 +396,9 @@ func test_reaction_cards_and_hud_strip_show_owned_ranked_pairs() -> void:
 	assert_eq(rank_two_card._reaction_visual.favored_element, generated_element)
 	hud._confirm_upgrade_selection()
 
-	assert_true(UpgradeManager.purchase_khac_rank1(khac_pair))
+	var khac_rank_one_index := _force_upgrade_offer(hud, "khac_rank1", khac_pair)
+	hud._set_upgrade_selection(khac_rank_one_index)
+	hud._confirm_upgrade_selection()
 	var visible_indicators := _visible_reaction_indicators(hud)
 	assert_eq(visible_indicators.size(), 2)
 	var first_indicator: Control = visible_indicators[0]

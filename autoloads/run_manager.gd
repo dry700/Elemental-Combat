@@ -28,6 +28,7 @@ const ROOM_SCENE_PATHS: Array[String] = [
 const BOSS_ROOM_SCENE_PATH: String = "res://scenes/world/rooms/room_boss.tscn"
 const SHOP_ROOM_SCENE_PATH: String = "res://scenes/world/rooms/shop_room.tscn"
 const BOSS_SHOP_ROOM_SCENE_PATH: String = "res://scenes/world/rooms/boss_shop_room.tscn"
+const START_ROOM_SCENE_PATH: String = "res://scenes/world/rooms/start_room.tscn"
 
 const ROOMS_PER_RUN: int = 3  ## Normal combat rooms, each followed by a shop; boss and boss shop are appended.
 
@@ -43,6 +44,8 @@ var _shop_state_to_restore: Dictionary = {}
 
 var loop: int = 1
 var _continue_loop: bool = false
+var loadout_rolled: bool = false
+var debug_tutorial_override: bool = false
 
 var pending_weapon_path: String = ""
 var pending_secondary_weapon_path: String = ""
@@ -56,6 +59,7 @@ var _room_start_time: float = 0.0
 var _room_start_hp: float = 0.0
 var _room_start_qi_earned: float = 0.0
 var _room_start_qi_spent: float = 0.0
+
 
 func get_room_effect_parent(source: Node = null) -> Node:
 	var ancestor := source
@@ -124,12 +128,17 @@ func start_run(room_container: Node, player: Player) -> void:
 	if saved is Dictionary:
 		_resume_from_save(saved)
 	else:
+		var include_start_room := false
 		if _continue_loop:
 			_continue_loop = false
 		else:
 			UpgradeManager.reset()
 			loop = 1
+			include_start_room = _should_include_start_room()
 		_sequence = _generate_sequence()
+		if include_start_room:
+			_sequence.insert(0, START_ROOM_SCENE_PATH)
+		loadout_rolled = false
 		_elapsed_sec = 0.0
 		_current_index = -1
 		_advance()
@@ -159,11 +168,17 @@ func _generate_sequence() -> Array[String]:
 	return sequence
 
 
+func _should_include_start_room() -> bool:
+	return loop == 1 and not _continue_loop
+
+
 func _count_combat_rooms_before(sequence: Array[String], sequence_index: int) -> int:
 	var combat_rooms := 0
 	var end_index := mini(maxi(sequence_index, 0), sequence.size())
 	for index in range(end_index):
-		if sequence[index] != SHOP_ROOM_SCENE_PATH and sequence[index] != BOSS_SHOP_ROOM_SCENE_PATH:
+		if sequence[index] != SHOP_ROOM_SCENE_PATH \
+				and sequence[index] != BOSS_SHOP_ROOM_SCENE_PATH \
+				and sequence[index] != START_ROOM_SCENE_PATH:
 			combat_rooms += 1
 	return combat_rooms
 
@@ -183,6 +198,7 @@ func _resume_from_save(saved: Dictionary) -> void:
 	_map_structure_to_restore = saved_map_structure.duplicate(true) if saved_map_structure is Dictionary else {}
 	var saved_shop_state: Variant = saved.get("shop_state", {})
 	_shop_state_to_restore = saved_shop_state.duplicate(true) if saved_shop_state is Dictionary else {}
+	loadout_rolled = bool(saved.get("loadout_rolled", false))
 	# Restore upgrade state before the player state so the vitality bonus is
 	# already included when the save snapshot applies the player's health.
 	UpgradeManager.apply_save_state(saved.get("upgrade_state", {}))
@@ -246,13 +262,20 @@ func _snapshot_room_start() -> void:
 func _log_room_completed(room_num: int) -> void:
 	if not OS.is_debug_build():
 		return
+	var completed_index := room_num - 1
+	if completed_index >= 0 and completed_index < _sequence.size():
+		if _sequence[completed_index] == START_ROOM_SCENE_PATH:
+			return
+	var displayed_room_num := room_num
+	if _sequence.has(START_ROOM_SCENE_PATH) and completed_index > _sequence.find(START_ROOM_SCENE_PATH):
+		displayed_room_num -= 1
 	var time_delta := _elapsed_sec - _room_start_time
 	var current_hp := int(_player.current_health) if _player != null else 0
 	var start_hp := int(_room_start_hp)
 	var qi_earned_delta := int(UpgradeManager.qi_earned_total - _room_start_qi_earned)
 	var qi_spent_delta := int(UpgradeManager.qi_spent_total - _room_start_qi_spent)
 	print("[RUNLOG] loop=%d room=%d time=%.1f hp=%d->%d qi_earned=%d qi_spent=%d" % [
-		loop, room_num, time_delta, start_hp, current_hp, qi_earned_delta, qi_spent_delta
+		loop, displayed_room_num, time_delta, start_hp, current_hp, qi_earned_delta, qi_spent_delta
 	])
 
 
@@ -318,10 +341,38 @@ func _on_room_cleared(_controller: RoomController) -> void:
 func _on_player_died() -> void:
 	if not _run_active:
 		return
+	if _is_start_room_current():
+		_respawn_player_in_start_room()
+		return
 	var rooms_cleared := _count_combat_rooms_before(_sequence, _current_index)
 	var total_combat_rooms := _count_combat_rooms_before(_sequence, _sequence.size())
 	print("Run failed — you died. (%d/%d rooms reached, %.1fs)" % [rooms_cleared, total_combat_rooms, _elapsed_sec])
 	_finish_run("loss", rooms_cleared)
+
+
+func _is_start_room_current() -> bool:
+	return _current_index >= 0 \
+		and _current_index < _sequence.size() \
+		and _sequence[_current_index] == START_ROOM_SCENE_PATH
+
+
+func _respawn_player_in_start_room() -> void:
+	if _player == null or not is_instance_valid(_player) or _current_room == null:
+		return
+	var controller := _current_room as RoomController
+	if controller == null:
+		push_error("RunManager: Start Room does not have a RoomController")
+		return
+	_player.global_position = controller.get_player_spawn_position()
+	_player.velocity = Vector2.ZERO
+	_player.current_health = _player.max_health
+	_player._is_dead = false
+	_player.state = Player.State.IDLE
+	_player.hurtbox.invulnerable = false
+	_player.visuals.modulate = Color.WHITE
+	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.reset_smoothing()
 
 
 var last_run_outcome: String = ""
@@ -341,6 +392,7 @@ func _finish_run(outcome: String, rooms_cleared: int) -> void:
 	set_process(false)
 	SaveManager.record_run_result(outcome, rooms_cleared, _elapsed_sec)
 	SaveManager.clear_in_progress_run()
+	loadout_rolled = false
 	if outcome != "win":
 		UpgradeManager.reset()
 		loop = 1
@@ -403,4 +455,14 @@ func _autosave() -> bool:
 	var shop_state: Dictionary = {}
 	if Hud != null:
 		shop_state = Hud.get_shop_stock_save_state()
-	return SaveManager.save_in_progress_run(_sequence, _current_index, _player.to_save_state(), _elapsed_sec, map_structure, UpgradeManager.to_save_state(), loop, shop_state)
+	return SaveManager.save_in_progress_run(
+		_sequence,
+		_current_index,
+		_player.to_save_state(),
+		_elapsed_sec,
+		map_structure,
+		UpgradeManager.to_save_state(),
+		loop,
+		shop_state,
+		loadout_rolled
+	)

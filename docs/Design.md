@@ -1326,146 +1326,54 @@ func mark_tutorial_completed() -> void:
     _save_to_disk()
 ```
 
-### 14.2 The Tutorial Room
+### 14.2 Start Room and tutorial
 
-New scene `scenes/world/tutorial_room.tscn` + script
-`scripts/world/tutorial_room.gd`. Self-contained — own `Ground`, own
-`Player` instance (weapon explicitly set to `training_dagger.tres`,
-same pattern `test_arena.tscn`/`procedural_run.tscn` already use), two
-`TestDummy` instances, and a `RoomExit` reused directly, locked until
-all three stages complete.
+P18 merges onboarding into `scenes/world/rooms/start_room.tscn` and
+`scripts/world/start_room.gd`. Every fresh loop-1 run enters through
+`procedural_run.tscn`; `RunManager` prepends the Start Room to that run's
+sequence. The Loadout Station rolls two distinct weapons, two distinct
+active skills, and an optional passive from the shared unlocked pools.
+Press F near the station to roll once; `loadout_rolled` is stored in the
+in-progress run snapshot and legacy snapshots default it to false.
 
-```gdscript
-enum Stage { MOVEMENT, COMBAT, REACTION, DONE }
-var _stage: Stage = Stage.MOVEMENT
-var _has_moved := false
-var _has_jumped := false
-var _has_dodged := false
-```
-
-- **MOVEMENT:** poll each frame — `Input.get_axis("move_left","move_right") != 0.0`
-  sets `_has_moved`; `Input.is_action_just_pressed("jump")` sets
-  `_has_jumped`; `Input.is_action_just_pressed("dodge")` sets
-  `_has_dodged`. All three true → advance. Prompt:
-  `"A/D to Move  ·  Space to Jump  ·  Shift to Dodge"` — matches Sprint
-  1's own core-feel goals (GUIDE.md §3) exactly: movement, jump, and
-  dodge are the three things that Sprint was built to make feel right,
-  so the tutorial teaches precisely that set, nothing more or less.
-- No skip path, by design — deliberately omitted, not deferred.
-  `_has_jumped`. Both true → advance. Prompt: `"A/D to Move  ·  Space to Jump"`.
-- **COMBAT:** an elementless `TestDummy` (`starting_element = &"none"`)
-  is active; `hurtbox.hit_received` firing once on it advances. Prompt:
-  `"Left Click to Attack"`.
-- **REACTION:** a second `TestDummy` at its literal default config
-  (Kim, Charge 1) becomes active; its `elemental.status.status_cleared`
-  firing once advances. Prompt: `"Elements react when they meet — try it"`
-  — deliberately vague, names no mechanic.
-- **DONE:** `RoomExit.locked = false`. Standing in range and pressing F calls
-  `SaveManager.mark_tutorial_completed()`, then
-  `get_tree().change_scene_to_file("res://scenes/world/procedural_run.tscn")`.
-
-**This is the first actual scene-tree-level scene change anywhere in
-the project.** Every existing transition (`RunManager` between rooms)
-swaps children *within* one persistent scene — this is the first place
-`change_scene_to_file` gets called at all. Worth testing in isolation
-before assuming it behaves like the room-swap pattern already does.
-
-Prompts render as plain `Label` nodes authored directly in the `.tscn`
-(not code-built like `Hud`) — this scene only ever exists once, code-
-building it the way `Hud` does for reusability-across-every-scene
-would be solving a problem this doesn't have.
-
-### 14.3 Deferred entry-point wiring
-
-`project.godot`'s `run/main_scene` stays `test_arena.tscn` for now —
-that's the dev/playtesting default (README's own framing), and this
-tutorial is built and testable in isolation without touching it.
-Wiring the *real* boot sequence (fresh save → Tutorial →
-`procedural_run.tscn`; returning save → straight to a run, or a main
-menu) is explicitly tied to the still-open main-menu decision flagged
-earlier in this document — solving one without the other would mean
-redoing this wiring twice. Revisit both together.
+On profiles that have not completed the tutorial, rolling opens the gate
+and activates two nonlethal Kim dummies. The movement prompts cover A/D
+and Space only; reactions on two distinct dummies unlock the exit. On
+completed profiles the tutorial section and gate are removed and the
+exit unlocks immediately after the roll. The exit marks tutorial
+completion and advances within the active run. Later loops skip the
+Start Room and keep the existing loadout.
 
 ## 15. Loadout Select
 
-Loadout Select is a pickup-driven screen during an active run, not a
-mandatory screen before every loop. The first-time tutorial routes into
-the initial run without requiring a pre-run loadout selection, and a new
-loop after a boss summary keeps the existing loadout. When a weapon or
-skill pickup needs a slot decision, the pickup flow opens the loadout
-selection UI and returns to the current run after confirmation.
-
-Two fully independent selectors, one per weapon slot — not the
-existing `WeaponPickup`/`Hud` overlay's "choose which slot" flow, which
-solves a different problem (you found one new thing, put it somewhere).
-This solves "pick both slots before the run even starts."
-
-Shown before every **new** run, skipped entirely when resuming
-(`SaveManager.has_in_progress_run()` — a resumed run's weapons come
-back via `Player.apply_save_state()` exactly as they do today; letting
-the player re-pick mid-resume would contradict what "resume" means).
-Tied to the same deferred entry-point/main-menu question as §14.3 — the
-thing that decides "show Tutorial or not" is the same thing that should
-decide "show Loadout Select or not."
+The `loadout_select` scene is retained as a dormant manual selector for
+future custom-run use; it is not part of standard run routing. New runs
+enter `procedural_run.tscn`, where the Start Room's Loadout Station rolls
+both weapons, both active skills, and an optional passive. Weapon and
+skill pickups continue to use the HUD slot chooser. Resuming restores
+the saved loadout and does not route through this screen.
 
 ### 15.1 Pool
 
-```gdscript
-const STARTING_WEAPON_PATHS: Array[String] = [
-	"res://scripts/resources/weapons/training_dagger.tres",
-	"res://scripts/resources/weapons/training_spear.tres",
-	"res://scripts/resources/weapons/training_staff.tres",
-	"res://scripts/resources/weapons/training_greatsword.tres",
-	"res://scripts/resources/weapons/training_hammer.tres",
-]
-```
+`scripts/run/loadout_roller.gd` owns the shared starting and unlocked
+weapon/skill pools used by the random station and dormant selector.
+It separates passive skills from active choices, filters debug-only
+runed weapons, and rolls distinct weapons and active skills with soft
+element variety.
 
-```gdscript
-const STARTING_SKILL_PATHS: Array[String] = [
-	"res://scripts/resources/skills/ignite_dart.tres",
-	"res://scripts/resources/skills/overgrowth_snare.tres",
-	"res://scripts/resources/skills/cleansing_tide.tres",
-	"res://scripts/resources/skills/rending_edge.tres",
-	"res://scripts/resources/skills/stoneguard.tres",
-]
-```
-
-Same pool-building shape as weapons: starting five +
-`SaveManager.get_unlocked_skill_paths()`, deduped.
-Passive resources are filtered out of the active-skill pool and shown
-in a separate optional passive column. That column offers "None" and
-only lists unlocked passive skills.
-
-Both slots draw from the **identical** pool (starting five +
-`SaveManager.get_unlocked_weapon_paths()`, deduped) — chosen
-independently per slot, matching the diagram exactly.
-
-### 15.2 New scene
+### 15.2 Retained scene
 
 `scenes/ui/loadout_select.tscn` + `scripts/ui/loadout_select.gd`, root
-`Control`. Authored `.tscn` (not code-built like `Hud`) — same
-reasoning as Tutorial Room: this exists once, isn't reused across every
-scene, doesn't need `Hud`'s reusability shape. Five `VBoxContainer` columns now, not two — Weapon 1, Weapon 2,
+`Control`. Authored `.tscn` (not code-built like `Hud`) — it exists
+once and does not need `Hud`'s reusability shape. Five `VBoxContainer`
+columns — Weapon 1, Weapon 2,
 Skill 1, Skill 2, and optional Passive — each populated with a clickable row per
-pool entry. **Validation differs by selector, not identical across all
-five:** the weapon columns impose no cross-check at all (duplicate
-picks allowed, confirmed harmless — no shared state between
-`weapon`/`secondary_weapon`). The skill columns **do** cross-check —
-"Start Run" stays disabled if `skill_1`'s pick == `skill_2`'s pick,
-since `Player._skill_cooldowns` is keyed by the `SkillData` resource
-itself, not by slot: two identical skills would silently share one
-cooldown, collapsing Q and E into one button instead of two real
-choices. A short inline message ("pick two different skills") shows
-when this blocks confirmation, rather than silently disabling with no
-explanation. A "Start Run"
-button, disabled until both columns have a selection. The weapon columns now cross-check too, same rule as skills but simpler
-reasoning: "Start Run" stays disabled if Weapon 1's pick == Weapon 2's
-pick (compared by `resource_path`, matching how `SaveManager` already
-tracks weapons/skills throughout — not object identity, since Godot
-caches loaded resources and two `load()` calls to the same path can
-return the same instance). Same inline-message pattern as the skill
-check. The passive column accepts only passive `SkillData` resources;
-its "None" choice clears the optional passive slot.
+pool entry. Both weapon and active-skill columns prevent duplicate
+choices. Weapon duplicates compare by `resource_path`; duplicate skills
+would share their resource-keyed cooldown and collapse Q/E into one
+choice. A short inline message explains why "Start Run" is disabled.
+The optional passive column accepts only passive `SkillData` resources
+and offers a "None" choice.
 
 ### 15.3 Hand-off — reuses `RunManager`, no new autoload
 
@@ -1882,10 +1790,7 @@ func _on_primary_button_pressed() -> void:
 		_start_new_run()
 
 func _start_new_run() -> void:
-	if not SaveManager.has_completed_tutorial():
-		get_tree().change_scene_to_file("res://scenes/world/tutorial_room.tscn")
-	else:
-		get_tree().change_scene_to_file("res://scenes/ui/loadout_select.tscn")
+	get_tree().change_scene_to_file("res://scenes/world/procedural_run.tscn")
 ```
 
 `_start_new_run()` is shared with the abandon flow below rather than

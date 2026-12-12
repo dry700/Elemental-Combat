@@ -1,0 +1,119 @@
+[gd_scene format=3 uid="uid://startroom001"]
+
+[ext_resource type="Script" path="res://scripts/world/start_room.gd" id="1_start"]
+[ext_resource type="Script" path="res://scripts/items/loadout_station.gd" id="2_station"]
+[ext_resource type="Script" path="res://scripts/world/room_exit.gd" id="3_exit"]
+
+[sub_resource type="RectangleShape2D" id="GroundShape"]
+size = Vector2(450, 20)
+
+[sub_resource type="RectangleShape2D" id="BoundaryShape"]
+size = Vector2(10, 400)
+
+[sub_resource type="RectangleShape2D" id="GateShape"]
+size = Vector2(12, 50)
+
+[sub_resource type="RectangleShape2D" id="ExitShape"]
+size = Vector2(10, 30)
+
+[sub_resource type="RectangleShape2D" id="StationShape"]
+size = Vector2(24, 24)
+
+[node name="StartRoom" type="Node2D"]
+script = ExtResource("1_start")
+camera_horizontal_limits = Vector2(-225, 225)
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(0, 110)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("GroundShape")
+
+[node name="Visual" type="Polygon2D" parent="Ground"]
+color = Color(0.25, 0.25, 0.3, 1)
+polygon = PackedVector2Array(-225, -10, 225, -10, 225, 10, -225, 10)
+
+[node name="BoundaryLeft" type="StaticBody2D" parent="." groups=["unclimbable_walls"]]
+position = Vector2(-225, 70)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BoundaryLeft"]
+shape = SubResource("BoundaryShape")
+
+[node name="Visual" type="Polygon2D" parent="BoundaryLeft"]
+color = Color(0.15, 0.15, 0.18, 1)
+polygon = PackedVector2Array(-5, -200, 5, -200, 5, 200, -5, 200)
+
+[node name="BoundaryRight" type="StaticBody2D" parent="." groups=["unclimbable_walls"]]
+position = Vector2(225, 70)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BoundaryRight"]
+shape = SubResource("BoundaryShape")
+
+[node name="Visual" type="Polygon2D" parent="BoundaryRight"]
+color = Color(0.15, 0.15, 0.18, 1)
+polygon = PackedVector2Array(-5, -200, 5, -200, 5, 200, -5, 200)
+
+[node name="PlayerSpawn" type="Node2D" parent="." groups=["player_spawn"]]
+position = Vector2(-170, 90)
+
+[node name="LoadoutStation" type="Area2D" parent="."]
+position = Vector2(-120, 92)
+collision_layer = 0
+script = ExtResource("2_station")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LoadoutStation"]
+shape = SubResource("StationShape")
+
+[node name="Gate" type="StaticBody2D" parent="."]
+position = Vector2(0, 85)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Gate"]
+shape = SubResource("GateShape")
+
+[node name="Visual" type="Polygon2D" parent="Gate"]
+color = Color(0.7, 0.2, 0.2, 1)
+polygon = PackedVector2Array(-6, -25, 6, -25, 6, 25, -6, 25)
+
+[node name="TutorialSection" type="Node2D" parent="."]
+
+[node name="DummySpawnOne" type="Node2D" parent="TutorialSection"]
+position = Vector2(55, 93)
+
+[node name="DummySpawnTwo" type="Node2D" parent="TutorialSection"]
+position = Vector2(120, 93)
+
+[node name="Exit" type="Area2D" parent="."]
+position = Vector2(205, 95)
+collision_layer = 0
+script = ExtResource("3_exit")
+locked = true
+label = "Next"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exit"]
+shape = SubResource("ExitShape")
+
+[node name="Visual" type="Polygon2D" parent="Exit"]
+polygon = PackedVector2Array(-5, -15, 5, -15, 5, 15, -5, 15)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="StageLabel" type="Label" parent="CanvasLayer"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 32.0
+text = "Stage 0 - Roll your loadout"
+
+[node name="HelperLabel" type="Label" parent="CanvasLayer"]
+offset_left = 16.0
+offset_top = 32.0
+offset_right = 540.0
+offset_bottom = 52.0
+text = "Walk to the station and press F."

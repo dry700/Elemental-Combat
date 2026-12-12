@@ -2,6 +2,7 @@ class_name ProceduralRoomController
 extends RoomController
 
 const LoadoutSelectScript := preload("res://scripts/ui/loadout_select.gd")
+const LoadoutRollerScript := preload("res://scripts/run/loadout_roller.gd")
 const ShopWeaponPickupScript := preload("res://scripts/items/shop_weapon_pickup.gd")
 const ShopSkillPickupScript := preload("res://scripts/items/shop_skill_pickup.gd")
 const SkillPoolScript := preload("res://scripts/resources/skills/skill_pool.gd")
@@ -136,7 +137,7 @@ func _populate_shop() -> void:
 
 func _get_shop_weapon_stock() -> Array[WeaponStats]:
 	var paths: Array[String] = []
-	for path in LoadoutSelectScript.STARTING_WEAPON_PATHS:
+	for path in LoadoutRollerScript.STARTING_WEAPON_PATHS:
 		paths.append(path)
 	for path in LoadoutSelectScript.SHOP_ONLY_WEAPON_PATHS:
 		paths.append(path)

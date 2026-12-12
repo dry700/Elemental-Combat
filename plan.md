@@ -1,6 +1,6 @@
 # Current Implementation Plan
 
-Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md).
+Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md). The Start Room, loadout randomizer, and tutorial merge are detailed in [plan-start-room.md](plan-start-room.md). Projectile and reaction-object physics are planned in [plan-physics.md](plan-physics.md).
 
 ## Phase status
 
@@ -21,8 +21,10 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - [x] P13 — Perfect Hit and weapon window expansion
 - [x] P14 — Skill system expansion (automated verification complete; interactive playtest checkpoint pending)
 - [x] P15 — Boss Overhaul: Thổ Ngưu (automated verification complete; interactive tuning remains; see [plan-boss.md](plan-boss.md))
-- [ ] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
-- [ ] P17 — Playstyle Upgrades: 9 playstyle upgrades, Finisher rework, shop card filtering (see [plan-upgrades.md](plan-upgrades.md))
+- [x] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
+- [x] P17 — Playstyle Upgrades: 9 playstyle upgrades, Finisher rework, shop card filtering (see [plan-upgrades.md](plan-upgrades.md))
+- [ ] P18 — Start Room, Loadout Randomizer, and Tutorial Merge — automated implementation complete; manual verification remains (see [plan-start-room.md](plan-start-room.md); supersedes P4 tutorial onboarding)
+- [ ] P19 — Physics for Projectiles and Reaction Objects — in progress; Phases 1–2 complete (see [plan-physics.md](plan-physics.md))
 
 ## Verified current state
 
@@ -63,11 +65,13 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 
 ## Exact next item
 
-- P17 — Playstyle Upgrades ([plan-upgrades.md](plan-upgrades.md)) **Step 5**: wire Control and Slow Burn helpers in `ElementalCombatant` (player-sourced scaling, Wildfire Overload scaling, and rank-2 Slow Burn neighbor ignite spread). Steps 1–4 are complete (470 tests across 70 scripts, 2,967 assertions, 0 failures). P16 Step 8b (2 new Mộc and Kim active skills) remains deferred for a later step; interactive playtest tuning for P14/P15/P16 remains pending human playtest.
+- P19 — Physics for Projectiles and Reaction Objects ([plan-physics.md](plan-physics.md)): Phases 1–2 are complete; next is Phase 3, falling-object movement. P18 manual verification remains deferred.
 
 ## Deferred work
 
-- P17 — Playstyle Upgrades: implement 9 playstyle upgrades, single-step Finisher rework, shared Perfect multiplier helper, `ElementalCombatant` Control/Slow Burn scaling, and filtered shop Upgrade station cards.
+- P17 — Playstyle Upgrades: implementation and automated verification are complete; in-game balance tuning remains.
+- P18 — Start Room, Loadout Randomizer, and Tutorial Merge: implementation, full automated suite, and docs are complete; manual verification remains deferred in [plan-start-room.md](plan-start-room.md).
+- P19 — Physics for Projectiles and Reaction Objects: implementation is in progress in [plan-physics.md](plan-physics.md).
 
 - P16 — Skills Rework: design and add the 2 new actives (Mộc/Kim); loadout passive column is implemented. Balance playtest remains.
 - P15 — Boss Overhaul: Thổ Ngưu automated build order complete; interactive pass for attack timing, jumpability, and wave/support spacing remains.

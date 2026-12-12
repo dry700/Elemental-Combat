@@ -25,6 +25,10 @@ func test_f12_toggles_the_playtest_panel() -> void:
 	PlaytestMode._unhandled_key_input(event)
 	assert_false(PlaytestMode.is_panel_open())
 
+func test_playtest_panel_has_tutorial_stage_controls() -> void:
+	assert_not_null(PlaytestMode._tutorial_stage_target)
+	assert_eq(PlaytestMode._tutorial_stage_target.item_count, 3)
+
 func test_invincibility_blocks_all_player_health_damage() -> void:
 	player.current_health = 40.0
 	PlaytestMode._on_invincibility_toggled(true)

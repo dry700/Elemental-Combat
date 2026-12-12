@@ -1,13 +1,7 @@
 extends Control
 
-const STARTING_WEAPON_PATHS: Array[String] = [
-	"res://scripts/resources/weapons/training_dagger.tres",
-	"res://scripts/resources/weapons/training_spear.tres",
-	"res://scripts/resources/weapons/training_staff.tres",
-	"res://scripts/resources/weapons/training_bow.tres",
-	"res://scripts/resources/weapons/training_greatsword.tres",
-	"res://scripts/resources/weapons/training_hammer.tres",
-]
+const LoadoutRollerScript := preload("res://scripts/run/loadout_roller.gd")
+const STARTING_WEAPON_PATHS: Array[String] = LoadoutRollerScript.STARTING_WEAPON_PATHS
 
 ## Novel weapons enter the loadout pool after being purchased from a shop.
 const SHOP_ONLY_WEAPON_PATHS: Array[String] = [
@@ -19,13 +13,7 @@ const SHOP_ONLY_WEAPON_PATHS: Array[String] = [
 	"res://scripts/resources/weapons/dinh_nam_dao.tres",
 ]
 
-const STARTING_SKILL_PATHS: Array[String] = [
-	"res://scripts/resources/skills/ignite_dart.tres",
-	"res://scripts/resources/skills/overgrowth_snare.tres",
-	"res://scripts/resources/skills/cleansing_tide.tres",
-	"res://scripts/resources/skills/rending_edge.tres",
-	"res://scripts/resources/skills/stoneguard.tres",
-]
+const STARTING_SKILL_PATHS: Array[String] = LoadoutRollerScript.STARTING_SKILL_PATHS
 
 @onready var weapon_1_vbox: VBoxContainer = $MarginContainer/VBoxContainer/HBoxContainer/Weapon1/VBoxContainer
 @onready var weapon_2_vbox: VBoxContainer = $MarginContainer/VBoxContainer/HBoxContainer/Weapon2/VBoxContainer
@@ -59,27 +47,26 @@ func _ready() -> void:
 
 
 func _build_pools() -> void:
-	_weapon_pool = STARTING_WEAPON_PATHS.duplicate()
-	for p in SaveManager.get_unlocked_weapon_paths():
-		if not _weapon_pool.has(p):
-			_weapon_pool.append(p)
-			
-	_skill_pool.clear()
-	_passive_pool.clear()
-	for path in STARTING_SKILL_PATHS:
-		_add_skill_to_loadout_pool(path)
-	for p in SaveManager.get_unlocked_skill_paths():
-		_add_skill_to_loadout_pool(p)
+	var pools := LoadoutRollerScript.build_pools()
+	_weapon_pool = _string_array(pools.get("weapons", []))
+	_skill_pool = _string_array(pools.get("skills", []))
+	_passive_pool = _string_array(pools.get("passives", []))
 
 
 func _add_skill_to_loadout_pool(path: String) -> void:
-	var skill := load(path) as SkillData
-	if skill == null:
-		push_warning("LoadoutSelect: could not load unlocked skill at %s" % path)
-		return
-	var pool := _passive_pool if skill.is_passive or skill.function == SkillData.Function.PASSIVE else _skill_pool
-	if not pool.has(path):
-		pool.append(path)
+	var skills: Array[String] = _skill_pool
+	var passives: Array[String] = _passive_pool
+	LoadoutRollerScript._add_skill_to_pool(path, skills, passives)
+	_skill_pool = skills
+	_passive_pool = passives
+
+
+func _string_array(values: Variant) -> Array[String]:
+	var result: Array[String] = []
+	if values is Array:
+		for value in values:
+			result.append(str(value))
+	return result
 
 
 func _populate_passive_column() -> void:

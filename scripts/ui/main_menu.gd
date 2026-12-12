@@ -29,10 +29,7 @@ func _on_primary_button_pressed() -> void:
 
 
 func _start_new_run() -> void:
-	if not SaveManager.has_completed_tutorial():
-		get_tree().change_scene_to_file("res://scenes/world/tutorial_room.tscn")
-	else:
-		get_tree().change_scene_to_file("res://scenes/ui/loadout_select.tscn")
+	get_tree().change_scene_to_file("res://scenes/world/procedural_run.tscn")
 
 
 func _on_abandon_confirmed() -> void:

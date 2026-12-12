@@ -23,6 +23,7 @@ var _skill_target: OptionButton
 var _passive_target: OptionButton
 var _reaction_target: OptionButton
 var _playstyle_target: OptionButton
+var _tutorial_stage_target: OptionButton
 var _status: Label
 var _invincibility_enabled: bool = false
 
@@ -168,6 +169,17 @@ func _build_panel() -> void:
 	_add_button(playstyle_rank_row, "Set R1", _on_set_playstyle_rank1_pressed)
 	_add_button(playstyle_rank_row, "Set R2", _on_set_playstyle_rank2_pressed)
 
+	var tutorial_label := Label.new()
+	tutorial_label.text = "Tutorial stage"
+	content.add_child(tutorial_label)
+	_tutorial_stage_target = OptionButton.new()
+	_tutorial_stage_target.add_item("Stage 0 - Roll loadout")
+	_tutorial_stage_target.add_item("Stage 1 - First reaction")
+	_tutorial_stage_target.add_item("Stage 2 - Tutorial complete")
+	content.add_child(_tutorial_stage_target)
+	_add_button(content, "Open Start Room Tutorial", _on_open_start_room_tutorial_pressed)
+	_add_button(content, "Set Tutorial Stage", _on_set_tutorial_stage_pressed)
+
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.text = "F12 closes. Equip active skills to Q/E or a passive to the passive slot. Charge Energy Skills fills equipped meters; +1000 Qi helps test shops."
@@ -210,6 +222,41 @@ func _on_invincibility_toggled(enabled: bool) -> void:
 	var player := _get_live_player()
 	if player != null:
 		player.playtest_invincible = enabled
+
+
+func _on_open_start_room_tutorial_pressed() -> void:
+	RunManager.debug_tutorial_override = true
+	RunManager.loadout_rolled = false
+	var error := get_tree().change_scene_to_file("res://scenes/world/rooms/start_room.tscn")
+	if error == OK:
+		_set_status("Opened the Start Room tutorial.")
+	else:
+		_set_status("Could not open the Start Room tutorial.")
+
+
+func _on_set_tutorial_stage_pressed() -> void:
+	var room := get_tree().get_first_node_in_group("StartRoom") as Node
+	if room == null:
+		var nodes := get_tree().get_nodes_in_group("room")
+		for node in nodes:
+			if node.has_method("debug_set_tutorial_stage"):
+				room = node
+				break
+	if room == null:
+		for node in get_tree().root.get_children():
+			if node.has_method("debug_set_tutorial_stage"):
+				room = node
+				break
+	if room == null:
+		var current := get_tree().current_scene
+		if current != null and current.has_method("debug_set_tutorial_stage"):
+			room = current
+	if room == null:
+		_set_status("Open the Start Room tutorial first.")
+		return
+	var stage := clampi(_tutorial_stage_target.selected, 0, 2)
+	room.call("debug_set_tutorial_stage", stage)
+	_set_status("Tutorial set to Stage %d." % stage)
 
 
 func _on_regenerate_pressed() -> void:
