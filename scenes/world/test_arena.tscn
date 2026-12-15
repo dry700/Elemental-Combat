@@ -61,7 +61,7 @@ polygon = PackedVector2Array(-30, -5, 30, -5, 30, 5, -30, 5)
 
 [node name="Player" parent="." unique_id=588556231 instance=ExtResource("1_player")]
 position = Vector2(-125, 90)
-weapon = ExtResource("11_greatsword")
+weapon = ExtResource("17_bow")
 secondary_weapon = ExtResource("3_gghxo")
 skill_1 = ExtResource("5_oviik")
 skill_2 = ExtResource("6_skill1")

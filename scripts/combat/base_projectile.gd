@@ -35,8 +35,11 @@ var _motion_initialized: bool = false
 var _lifetime_timer: float = 0.0
 
 
-func _ready() -> void:
+func _init() -> void:
 	motion.collides_with_one_way = false
+
+
+func _ready() -> void:
 	# Deferred: a projectile can be spawned from WITHIN a physics
 	# callback (e.g. Ore Surge's fragments — ElementalCombatant.
 	# _spawn_ore_surge_fragments() is called from handle_hit(), itself
@@ -69,11 +72,17 @@ func _physics_process(delta: float) -> void:
 		_motion_initialized = true
 	var terrain_hit: Dictionary = motion.step(self, delta)
 	if not terrain_hit.is_empty():
-		_on_expired()
-		return
+		if _handle_terrain_hit(terrain_hit):
+			return
 	_lifetime_timer += delta
 	if _lifetime_timer >= lifetime:
 		_on_expired()
+
+
+## Virtual — returns true when the projectile expires on terrain contact.
+func _handle_terrain_hit(_terrain_hit: Dictionary) -> bool:
+	_on_expired()
+	return true
 
 
 ## Virtual — called when lifetime runs out. Default frees the node.

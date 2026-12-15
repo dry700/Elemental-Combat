@@ -21,6 +21,7 @@ The project is beyond the initial prototype stage. The verified codebase include
 - Hold-and-release Heavy Hits for the bow, greatsword, and hammer
 - Support enemies, starting with a shielder that protects nearby allies and retreats from the player
 - Runtime debug instrumentation (`[RUNLOG]`) logging room performance metrics
+- P19 projectile and reaction physics: terrain-safe physics ticks, falling and resting objects, upward fragment arcs, arrow effective range, grounded hazard tuning, and moving-platform carry
 
 P14 (Skill system expansion) is implemented. The implementation matches the design contract in [Design.md](docs/Design.md); an interactive playtest checkpoint remains for the next game session.
 

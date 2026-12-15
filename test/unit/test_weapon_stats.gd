@@ -49,6 +49,7 @@ func test_new_weapon_stats_have_sane_lunge_range_and_combo_defaults():
 	assert_eq(w.lunge_speed, 75.0)
 	assert_eq(w.reach, 7.0)
 	assert_eq(w.hitbox_radius, 5.0)
+	assert_eq(w.effective_range, 0.0)
 	assert_eq(w.combo_steps.size(), 1)
 	assert_almost_eq(w.combo_damage_step_multiplier, 1.0, 0.01)
 
@@ -140,8 +141,15 @@ func test_scattershot_resource_has_five_projectiles_across_thirty_degree_cone():
 	var weapon := load("res://scripts/resources/weapons/lien_chau_no.tres") as WeaponStats
 	assert_not_null(weapon)
 	assert_eq(weapon.projectile_count, 5)
+	assert_almost_eq(weapon.effective_range, 70.0, 0.01)
+	assert_almost_eq(weapon.projectile_lifetime, 1.5, 0.01)
 	var angles := weapon.get_projectile_angles()
 	assert_eq(angles.size(), 5)
 	assert_almost_eq(angles[0], -15.0, 0.01)
 	assert_almost_eq(angles[2], 0.0, 0.01)
 	assert_almost_eq(angles[4], 15.0, 0.01)
+
+	var bow := load("res://scripts/resources/weapons/training_bow.tres") as WeaponStats
+	assert_not_null(bow)
+	assert_almost_eq(bow.effective_range, 180.0, 0.01)
+	assert_almost_eq(bow.projectile_lifetime, 1.5, 0.01)

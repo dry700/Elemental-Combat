@@ -25,15 +25,56 @@ extends BaseProjectile
 ## §4.8.10 Caltrops — spawn a Caltrop hazard at current position on expiry.
 ## Default false = normal behavior, fragment simply queue_free()s.
 @export var leaves_hazard_on_expiry: bool = false
+## Plan-physics Phase 4 — opt-in terrain bounces (0 = expire immediately on hit).
+@export var max_bounces: int = 0
+@export var bounce_damping: float = 0.4
 
 const FRAGMENT_COLOR: Color = Color(0.82, 0.82, 0.88)  ## Kim's tint (ElementIndicator/ReactionZone palette).
 const FRAGMENT_SIZE: float = 5.0
+const ARC_GRAVITY_SCALE: float = 0.4
+const ARC_LIFETIME: float = 1.2
+const ARC_BOUNCES: int = 1
+const ARC_BOUNCE_DAMPING: float = 0.4
 
 var _already_hit: Array[Hurtbox] = []
+var _bounces_used: int = 0
+
+
+func configure_arc_fragment(base_speed: float) -> void:
+	speed = base_speed * randf_range(0.8, 1.2)
+	lifetime = ARC_LIFETIME
+	motion.gravity_scale = ARC_GRAVITY_SCALE
+	motion.collides_with_one_way = true
+	max_bounces = ARC_BOUNCES
+	bounce_damping = ARC_BOUNCE_DAMPING
+
+
+static func upward_burst(count: int, half_arc_deg: float = 110.0) -> Array[Vector2]:
+	var directions: Array[Vector2] = []
+	if count <= 0:
+		return directions
+	var slice := half_arc_deg * 2.0 / float(count)
+	for i in count:
+		var offset := -half_arc_deg + slice * (float(i) + randf())
+		directions.append(Vector2.UP.rotated(deg_to_rad(offset)))
+	return directions
 
 
 func _init() -> void:
-	radius = 2.5  ## Was FRAGMENT_SIZE — kept as this class's own default; still overridable per spawn call.	
+	super._init()
+	radius = 2.5  ## Was FRAGMENT_SIZE — kept as this class's own default; still overridable per spawn call.
+
+
+func _handle_terrain_hit(terrain_hit: Dictionary) -> bool:
+	if _bounces_used < max_bounces:
+		_bounces_used += 1
+		var normal: Vector2 = terrain_hit.get("normal", Vector2.UP)
+		motion.velocity = motion.velocity.bounce(normal) * bounce_damping
+		if not motion.velocity.is_zero_approx():
+			direction = motion.velocity.normalized()
+		return false
+	_on_expired()
+	return true
 
 func _resolve_hit(hurtbox: Hurtbox) -> void:
 	if hurtbox in _already_hit:

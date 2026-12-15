@@ -723,6 +723,7 @@ func _fire_arrow() -> void:
 		arrow.direction = Vector2(facing, 0).rotated(deg_to_rad(angle_degrees))
 		arrow.speed = _active_weapon.projectile_speed * _heavy_arrow_speed_mult
 		arrow.lifetime = _active_weapon.projectile_lifetime
+		arrow.effective_range = _active_weapon.effective_range * _heavy_arrow_speed_mult
 		arrow.element = hitbox.element
 		arrow.charge = hitbox.charge
 		arrow.damage = hitbox.damage

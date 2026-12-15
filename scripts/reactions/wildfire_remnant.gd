@@ -1,5 +1,7 @@
 class_name WildfireRemnant
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## §4.8.8 — Wildfire Rank 2 (favor-Mộc) world hazard.
 ##
 ## Two-state machine, same shape as RustedChunk (§4.8.5):
@@ -43,6 +45,7 @@ const SPIKE_LIFETIME: float = 6.0
 const SPIKE_TICK_INTERVAL: float = 1.0
 const SPIKE_DAMAGE: float = 3.0
 const SPIKE_RADIUS: float = 28.0
+const MAX_FALL_TIME: float = 3.0
 ## Local cluster cap for SPIKED_GROUND — blocks conversion if already
 ## this many Spiked Grounds exist within CLUSTER_CHECK_RADIUS.
 const MAX_LOCAL_SPIKES: int = 4
@@ -53,6 +56,9 @@ const CLUSTER_CHECK_RADIUS: float = 60.0
 var _remnant_timer: float = 0.0
 var _spike_timer: float = 0.0
 var _spike_tick_timer: float = 0.0
+var _fall_timer: float = 0.0
+var _resting: bool = false
+var _motion = WorldMotionScript.new()
 
 ## ── Collision (Hurtbox child for REMNANT state) ───────────────────────
 
@@ -79,7 +85,31 @@ func _ready() -> void:
 
 	# Hurtbox for weapon-hit detection in REMNANT state.
 	call_deferred("_setup_hurtbox")
+	call_deferred("_snap_spawn_to_ground")
 	queue_redraw()
+
+
+func _snap_spawn_to_ground() -> void:
+	_resting = _motion.snap_to_ground(self)
+	_motion.gravity_scale = 1.0 if _resting else 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _resting:
+		if _motion.rest_step(self):
+			return
+		_resting = false
+		_fall_timer = 0.0
+
+	if _motion.gravity_scale <= 0.0:
+		return
+	_fall_timer += delta
+	if _fall_timer >= MAX_FALL_TIME:
+		queue_free()
+		return
+	if not _motion.step(self, delta).is_empty():
+		_motion.velocity = Vector2.ZERO
+		_resting = true
 
 
 func _exit_tree() -> void:

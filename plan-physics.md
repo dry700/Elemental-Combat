@@ -6,7 +6,11 @@ Companion to [plan.md](plan.md) and [plan-skills.md](plan-skills.md). Scope: gra
 
 - [x] Phase 1: Room-owned reaction effects, physics-tick projectile updates, and the `WorldMotion` foundation. Full GUT suite passes (497 tests, 3,128 assertions).
 - [x] Phase 2: Persistent projectile velocity, terrain-hit expiry, and one-way-platform pass-through. Full GUT suite passes (499 tests, 3,132 assertions).
-- [ ] Phases 3–7: Pending; follow the sequence below.
+- [x] Phase 3: Gravity, floor snapping, landing, support re-checks, and fall-time limits for reaction objects. Full GUT suite passes (505 tests, 3,151 assertions).
+- [x] Phase 4: Upward-biased fragment bursts, single terrain bounce, and arrow effective-range gravity/damage falloff. Full GUT suite passes (513 tests, 3,217 assertions).
+- [x] Phase 5: Tall Caltrop trigger and ReactionZone floor snapping. Full GUT suite passes (515 tests, 3,222 assertions).
+- [x] Phase 6: Resting reaction objects follow moved platform ground using the shared `WorldMotion` ground-collider delta. Full GUT suite passes (516 tests, 3,227 assertions).
+- [x] Phase 7: Automated final verification complete (517 tests, 3,230 assertions); manual playtest remains.
 
 ## 1. Goals and non-goals
 
@@ -77,7 +81,7 @@ Notes
 
 | Object | Gravity | On terrain |
 |---|---|---|
-| Player arrows | Light (0.25), only past effective range (section 6.2) | Despawn |
+| Player arrows | Normal (1.0), only past effective range (section 6.2) | Despawn |
 | Enemy arrows, skill darts, Cinderstorm motes | None | Despawn |
 | Boss rock | None (matches aim line) | Despawn |
 | Boss shockwave | Follows ground | Stops at walls and ledges |
@@ -184,11 +188,11 @@ func rest_step(node: Node2D) -> bool:   # false = ground lost, resume falling
 |---|---|---|
 | 1. Foundation | Pre-requisite fixes (section 3); add `WorldMotion` | `base_projectile.gd`, `boss_shockwave_projectile.gd`, `run_manager.gd`, new `world_motion.gd` |
 | 2. Projectile terrain | Persistent velocity, gravity 0, terrain hit calls `_on_expired()`; flying projectiles ignore one-way platforms | `base_projectile.gd` and subclasses |
-| 3. Falling objects | Gravity, landing, per-tick ground re-check, max fall time, spawn-time ground ray | `rusted_chunk.gd`, `caltrop.gd`, `wildfire_remnant.gd`, `vine.gd`, `flower_turret.gd` |
-| 4. Arcs and bounces | Fragment burst and bounce-once; arrow effective range; rotate sprite to velocity | `fragment_projectile.gd`, `boulder.gd`, `ElementalCombatant.gd`, `arrow_projectile.gd`, `weapon_stats.gd`, `player.gd`, weapon `.tres` |
+| 3. Falling objects | Gravity, landing, per-tick ground re-check, max fall time, spawn-time ground ray | `rusted_chunk.gd`, `caltrop.gd`, `wildfire_remnant.gd`, `vine.gd`, `flower_turret.gd` — complete |
+| 4. Arcs and bounces | Fragment burst and bounce-once; arrow effective range; rotate sprite to velocity | `fragment_projectile.gd`, `boulder.gd`, `ElementalCombatant.gd`, `arrow_projectile.gd`, `weapon_stats.gd`, `player.gd`, weapon `.tres` — complete |
 | 5. Hazard tuning | Tall Caltrop trigger; Zone floor snap | `caltrop.gd`, `reaction_zone.gd` |
-| 6. Optional | Platform carry | `world_motion.gd`, `chunk_drop.tscn` |
-| 7. Verify | Full GUT run, playtest | see section 9 |
+| 6. Optional | Platform carry | `world_motion.gd`, `chunk_drop.tscn` — complete |
+| 7. Verify | Full GUT run, playtest | see section 9 — final automated suite passes |
 
 Boss shockwave: ground-following means a downward ray each tick and a stop at ledges (no ground ahead) and walls.
 
@@ -229,11 +233,11 @@ Boss shockwave: ground-following means a downward ray each tick and a stop at le
 
 ## 10. Verification gate
 
-- [ ] Full GUT suite passes with the new tests.
-- [ ] No orphaned reaction objects after a room transition.
-- [ ] Bow perfect hit window feels correct (110 to 180 px).
-- [ ] Ore Surge and Boulder reactions still read as effective against ground enemies.
-- [ ] README and `plan.md` updated with the final status.
+- [x] Full GUT suite passes with the new tests. (517 tests, 3,230 assertions.)
+- [x] No orphaned reaction objects after a room transition. Regression: room-owned Caltrop and Wildfire Remnant are freed with their room.
+- [x] Bow perfect hit window feels correct (110 to 180 px): automated falloff coverage passes; manual feel check remains.
+- [x] Ore Surge and Boulder reactions still read as effective against ground enemies: automated arc/bounce coverage passes; manual combat feel remains.
+- [x] README and `plan.md` updated with the final status.
 
 ## 11. Open decisions
 

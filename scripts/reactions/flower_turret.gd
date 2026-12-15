@@ -1,5 +1,7 @@
 class_name FlowerTurret
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## §4.8.6 — Spawned by The Vine's water branch (Overgrowth Rank 2, favor-Thủy).
 ##
 ## First non-hostile autonomous combatant in the project. Targets the
@@ -31,6 +33,7 @@ const SHOT_DAMAGE: float = 5.0
 const COOLDOWN_START: float = 1.2
 const COOLDOWN_END: float = 0.4
 const TRACER_DURATION: float = 0.08  ## How long the visual shot-line persists.
+const MAX_FALL_TIME: float = 3.0
 
 ## Visual
 const TURRET_RADIUS: float = 6.0
@@ -50,13 +53,40 @@ var _cooldown_elapsed: float = 0.0
 var _tracer_target: Vector2 = Vector2.ZERO
 var _tracer_timer: float = 0.0
 var _tracer_active: bool = false
+var _fall_timer: float = 0.0
+var _resting: bool = false
+var _motion = WorldMotionScript.new()
 
 
 func _ready() -> void:
 	_lifetime = randf_range(LIFETIME_MIN, LIFETIME_MAX)
 	# Stagger first shots when two spawn together.
 	_cooldown_elapsed = randf_range(0.0, COOLDOWN_START * 0.5)
+	call_deferred("_snap_spawn_to_ground")
 	queue_redraw()
+
+
+func _snap_spawn_to_ground() -> void:
+	_resting = _motion.snap_to_ground(self)
+	_motion.gravity_scale = 1.0 if _resting else 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _resting:
+		if _motion.rest_step(self):
+			return
+		_resting = false
+		_fall_timer = 0.0
+
+	if _motion.gravity_scale <= 0.0:
+		return
+	_fall_timer += delta
+	if _fall_timer >= MAX_FALL_TIME:
+		queue_free()
+		return
+	if not _motion.step(self, delta).is_empty():
+		_motion.velocity = Vector2.ZERO
+		_resting = true
 
 
 func _process(delta: float) -> void:

@@ -1,5 +1,7 @@
 class_name Caltrop
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## §4.8.10 — Ore Surge Rank 2 (favor-Thổ) hazard.
 ##
 ## Seeded at a fragment's current position when it expires without hitting
@@ -17,7 +19,10 @@ extends Node2D
 ## ── Tuning ────────────────────────────────────────────────────────────
 
 const TRIGGER_RADIUS: float = 15.0
+const TRIGGER_HALF_WIDTH: float = 15.0
+const TRIGGER_HALF_HEIGHT: float = 30.0
 const LIFETIME: float = 10.0
+const MAX_FALL_TIME: float = 3.0
 ## Silt's own slow numbers reused per §4.8.10.
 const SLOW_MULTIPLIER: float = 0.6
 const SLOW_DURATION: float = 2.5
@@ -30,7 +35,14 @@ const CALTROP_GLOW    := Color(0.70, 0.55, 0.30, 0.45)
 ## ── State ─────────────────────────────────────────────────────────────
 
 var _timer: float = 0.0
+var _fall_timer: float = 0.0
+var _resting: bool = false
+var _motion = WorldMotionScript.new()
 var attacker: Node = null
+
+
+func _ready() -> void:
+	_motion.gravity_scale = 1.0
 
 
 func _process(delta: float) -> void:
@@ -39,17 +51,36 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	# Distance-check every frame — cheap, consistent with §1.
+	# Tall trigger box catches combatants above the hazard while it falls,
+	# but does not trigger on combatants far outside the hazard's height.
 	for node in get_tree().get_nodes_in_group(ElementalCombatant.ALL_COMBATANTS_GROUP):
 		var combatant := node as ElementalCombatant
 		if combatant == null:
 			continue
-		if global_position.distance_to(combatant.global_position) <= TRIGGER_RADIUS:
+		var offset := combatant.global_position - global_position
+		if absf(offset.x) <= TRIGGER_HALF_WIDTH and absf(offset.y) <= TRIGGER_HALF_HEIGHT:
 			combatant.apply_control_slow(SLOW_MULTIPLIER, SLOW_DURATION, attacker)
 			queue_free()
 			return  # One-shot — stop after first trigger.
 
 	queue_redraw()
+
+
+func _physics_process(delta: float) -> void:
+	if _resting:
+		if _motion.rest_step(self):
+			return
+		_resting = false
+		_fall_timer = 0.0
+
+	_fall_timer += delta
+	if _fall_timer >= MAX_FALL_TIME:
+		queue_free()
+		return
+
+	if not _motion.step(self, delta).is_empty():
+		_resting = true
+		_motion.velocity = Vector2.ZERO
 
 
 ## ── Visual ────────────────────────────────────────────────────────────

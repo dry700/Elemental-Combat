@@ -24,7 +24,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - [x] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
 - [x] P17 — Playstyle Upgrades: 9 playstyle upgrades, Finisher rework, shop card filtering (see [plan-upgrades.md](plan-upgrades.md))
 - [ ] P18 — Start Room, Loadout Randomizer, and Tutorial Merge — automated implementation complete; manual verification remains (see [plan-start-room.md](plan-start-room.md); supersedes P4 tutorial onboarding)
-- [ ] P19 — Physics for Projectiles and Reaction Objects — in progress; Phases 1–2 complete (see [plan-physics.md](plan-physics.md))
+- [ ] P19 — Physics for Projectiles and Reaction Objects — automated implementation and verification complete; manual playtest remains (see [plan-physics.md](plan-physics.md))
 
 ## Verified current state
 
@@ -55,6 +55,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - P17 Step 2 (Finisher rework) is implemented: `Player._configure_hitbox_for_current_swing()` requires `_heavy_charged` for single-step `FINISHER` weapons while multi-step weapons keep last-step behavior. Focused `test_heavy_attack.gd` passes (8/8); full GUT suite passes (463 tests across 69 scripts, 2,888 assertions, 0 failures).
 - P17 Step 3 is implemented: wired Streak, Aerial (including airborne grace and keeping raw Charge plunge threshold at 0.6), Point-blank, Range control (both `Hitbox` and `ArrowProjectile`), Execute, Evasion (window, i-frames, and dodge cooldown), and `Player._effective_perfect_multiplier()` (1.25 floor) across melee, arrows, and plunge; enemy hitboxes remain isolated. Focused `test_playstyle_perfect_upgrades.gd` passes (5/5); full GUT suite passes (469 tests across 70 scripts, 2,951 assertions, 0 failures).
 - P17 Step 4 is implemented: Finisher upgrade scales `heavy_threshold` and `heavy_max_hold` via `Player._effective_heavy_timings()` strictly for `PerfectCondition.FINISHER` weapons (Bow and Hammer remain unchanged), and charging windup starts at the weapon's opening swing angle (`_step_start_rotation()`). Focused `test_heavy_attack.gd` passes (10/10); full GUT suite passes (470 tests across 70 scripts, 2,967 assertions, 0 failures).
+- P19 Phase 4 is implemented: Ore Surge and Boulder fragments launch in an upward-biased random arc (`Projectile.upward_burst()`), use `gravity_scale = 0.4` with single terrain bounce (`velocity × 0.4`), and drop Caltrops on expiry only when enabled; `WeaponStats.effective_range` (`180` on Training Bow, `70` on Repeating Crossbow, scaled by heavy shot speed) drives past-range gravity, arrow rotation along velocity, linear damage falloff to `0.4` over `50 px`, and `LONG_RANGE` Perfect Hit cutoff while keeping element/Charge intact. Full GUT suite passes (513 tests across 76 scripts, 3,217 assertions, 0 failures).
 
 ## Verification gate
 
@@ -65,7 +66,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 
 ## Exact next item
 
-- P19 — Physics for Projectiles and Reaction Objects ([plan-physics.md](plan-physics.md)): Phases 1–2 are complete; next is Phase 3, falling-object movement. P18 manual verification remains deferred.
+- P19 — Physics for Projectiles and Reaction Objects ([plan-physics.md](plan-physics.md)): automated implementation and verification are complete (`517` tests, `3,230` assertions); manual playtest remains. P18 manual verification remains deferred.
 
 ## Deferred work
 

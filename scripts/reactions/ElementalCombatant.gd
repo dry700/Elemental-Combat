@@ -928,8 +928,8 @@ func spawn_zone(
 ## pierce several different combatants along its own path (Projectile
 ## handles the piercing itself, not this loop).
 const ORE_SURGE_FRAGMENT_COUNT: int = 6
-const ORE_SURGE_FRAGMENT_SPEED: float = 200.0
-const ORE_SURGE_FRAGMENT_LIFETIME: float = 0.8
+const ORE_SURGE_FRAGMENT_SPEED: float = 280.0
+const ORE_SURGE_FRAGMENT_LIFETIME: float = 1.2
 const ORE_SURGE_SHRED_PER_FRAGMENT: float = 2.0
 
 func _spawn_ore_surge_fragments(element: StringName, charge: int, attacker: Node,
@@ -937,8 +937,7 @@ func _spawn_ore_surge_fragments(element: StringName, charge: int, attacker: Node
 	var scene_root := RunManager.get_room_effect_parent(get_parent())
 	if scene_root == null:
 		return
-	for i in range(ORE_SURGE_FRAGMENT_COUNT):
-		var angle := (TAU / ORE_SURGE_FRAGMENT_COUNT) * i
+	for dir in Projectile.upward_burst(ORE_SURGE_FRAGMENT_COUNT):
 		var fragment := Projectile.new()
 		# Use local position (same fix as QiOrb.spawn_burst — global_position
 		# has no effect before the node enters the scene tree in Godot 4).
@@ -946,9 +945,8 @@ func _spawn_ore_surge_fragments(element: StringName, charge: int, attacker: Node
 			fragment.position = (scene_root as Node2D).to_local(global_position)
 		else:
 			fragment.position = global_position
-		fragment.direction = Vector2.RIGHT.rotated(angle)
-		fragment.speed = ORE_SURGE_FRAGMENT_SPEED
-		fragment.lifetime = ORE_SURGE_FRAGMENT_LIFETIME
+		fragment.direction = dir
+		fragment.configure_arc_fragment(ORE_SURGE_FRAGMENT_SPEED)
 		fragment.element = element
 		fragment.charge = charge
 		fragment.shred_amount = ORE_SURGE_SHRED_PER_FRAGMENT

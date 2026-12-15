@@ -1,5 +1,7 @@
 class_name RustedChunk
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## §4.8.5 — Condensation Rank 2 (favor-Kim) drop.
 ##
 ## First object that is both a projectile and a pickup — doesn't fit
@@ -15,8 +17,8 @@ extends Node2D
 ##   same collision_mask = 2 convention as BaseProjectile. On hitting an
 ##   enemy Hurtbox: emits bonus_damage_dealt(8.0) on that combatant and
 ##   queue_free()s. Does NOT hit the player (the player triggered this
-##   reaction — it's their reward). Lifetime 0.6s; if no hit occurs,
-##   transitions to LANDED instead of freeing.
+##   reaction — it's their reward). It falls under gravity and becomes
+##   pickable on terrain contact; it expires after 3s without support.
 ##
 ## LANDED:
 ##   Switches to collision_mask = 1 (player body layer, same as
@@ -37,10 +39,12 @@ var _origin_combatant: ElementalCombatant = null
 
 ## FLYING phase
 const SPEED: float = 140.0
-const FLYING_LIFETIME: float = 0.6
+const MAX_FALL_TIME: float = 3.0
 const HIT_DAMAGE: float = 8.0
 var _direction: Vector2 = Vector2.RIGHT
-var _flying_timer: float = 0.0
+var _fall_timer: float = 0.0
+var _resting: bool = false
+var _motion = WorldMotionScript.new()
 
 ## LANDED phase
 const LANDED_LIFETIME: float = 12.0
@@ -64,7 +68,15 @@ func _ready() -> void:
 	# the physics server synchronously throws "Can't change this state
 	# while flushing queries".
 	call_deferred("_setup_collision_flying")
+	_motion.velocity = _direction * SPEED
+	_motion.gravity_scale = 1.0
+	call_deferred("_snap_spawn_to_ground")
 	queue_redraw()
+
+
+func _snap_spawn_to_ground() -> void:
+	if not _motion.snap_to_ground(self):
+		_motion.gravity_scale = 0.0
 
 
 func _setup_collision_flying() -> void:
@@ -101,15 +113,34 @@ func _setup_collision_landed() -> void:
 func _physics_process(delta: float) -> void:
 	match _state:
 		State.FLYING:
-			position += _direction * SPEED * delta
-			_flying_timer += delta
-			if _flying_timer >= FLYING_LIFETIME:
+			_fall_timer += delta
+			if _fall_timer >= MAX_FALL_TIME:
+				queue_free()
+				return
+			if not _motion.step(self, delta).is_empty():
+				_motion.velocity = Vector2.ZERO
+				_resting = true
+				_fall_timer = 0.0
 				_transition_to_landed()
 
 		State.LANDED:
 			_landed_timer += delta
 			if _landed_timer >= LANDED_LIFETIME:
 				queue_free()
+				return
+			if _resting:
+				if _motion.rest_step(self):
+					return
+				_resting = false
+				_fall_timer = 0.0
+			_fall_timer += delta
+			if _fall_timer >= MAX_FALL_TIME:
+				queue_free()
+				return
+			if not _motion.step(self, delta).is_empty():
+				_motion.velocity = Vector2.ZERO
+				_resting = true
+				_fall_timer = 0.0
 
 
 func _transition_to_landed() -> void:

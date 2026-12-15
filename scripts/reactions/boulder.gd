@@ -16,8 +16,8 @@ extends Node2D
 const IMPACT_DAMAGE: float = 14.0
 const FRAGMENT_COUNT: int = 5
 const FRAGMENT_DAMAGE: float = 3.0
-const FRAGMENT_SPEED: float = 180.0
-const FRAGMENT_LIFETIME: float = 0.7
+const FRAGMENT_SPEED: float = 260.0
+const FRAGMENT_LIFETIME: float = 1.2
 const DELAY: float = 0.4
 
 ## Visual — Thổ brown tone, drawn as a falling circle that shrinks as it "falls".
@@ -53,16 +53,14 @@ func _impact() -> void:
 	# 2. Refresh Thổ status (charge 1 — consistent with Zone/terrain convention).
 	_target.status.apply(Elements.THO, 1)
 
-	# 3. Radial fragment burst — same even-spread loop as _spawn_ore_surge_fragments.
+	# 3. Upward-biased fragment burst with gravity and single terrain bounce.
 	var scene_root := RunManager.get_room_effect_parent(self)
 	if scene_root == null:
 		return
-	for i in FRAGMENT_COUNT:
-		var angle := (TAU / FRAGMENT_COUNT) * i
+	for dir in Projectile.upward_burst(FRAGMENT_COUNT):
 		var frag := Projectile.new()
-		frag.direction = Vector2.RIGHT.rotated(angle)
-		frag.speed = FRAGMENT_SPEED
-		frag.lifetime = FRAGMENT_LIFETIME
+		frag.direction = dir
+		frag.configure_arc_fragment(FRAGMENT_SPEED)
 		frag.element = Elements.THO
 		frag.charge = 1
 		frag.shred_amount = 0.0

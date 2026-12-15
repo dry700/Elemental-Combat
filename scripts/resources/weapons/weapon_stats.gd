@@ -48,6 +48,7 @@ enum PerfectCondition {
 
 @export var projectile_speed: float = 240.0    ## SHOOT only.
 @export var projectile_lifetime: float = 0.6   ## SHOOT only. Range ≈ speed × lifetime.
+@export var effective_range: float = 0.0       ## SHOOT only. Past this distance, arrows drop and lose damage (0 = no falloff).
 @export_range(1, 12, 1) var projectile_count: int = 1 ## Number of arrows in a SHOOT volley.
 @export_range(0.0, 60.0, 0.5) var projectile_spread_degrees: float = 0.0 ## Total cone width for a SHOOT volley.
 

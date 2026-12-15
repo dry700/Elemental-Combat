@@ -51,11 +51,11 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Design and implementation phases are drafted in `plan-physics.md`.
 - [x] Phase 1: Fix prerequisite reaction-object ownership; move projectile and shockwave updates to physics ticks; add the `WorldMotion` foundation. Full GUT suite passes (497 tests, 3,128 assertions).
 - [x] Phase 2: Add persistent projectile velocity, terrain-hit expiry, and one-way-platform pass-through. Full GUT suite passes (499 tests, 3,132 assertions).
-- [ ] Phase 3: Add gravity, landing, and resting behavior for reaction objects.
-- [ ] Phase 4: Add fragment arcs/bounces and bow effective range.
-- [ ] Phase 5: Tune grounded hazards and snap reaction zones to the floor.
-- [ ] Phase 6: Decide and implement optional moving-platform carry.
-- [ ] Phase 7: Run focused/full tests and manual playtest per `plan-physics.md`.
+- [x] Phase 3: Add gravity, landing, and resting behavior for reaction objects (full GUT: 505 tests, 3,151 assertions).
+- [x] Phase 4: Add fragment arcs/bounces and bow effective range (full GUT: 513 tests, 3,217 assertions).
+- [x] Phase 5: Tune grounded hazards and snap reaction zones to the floor (full GUT: 515 tests, 3,222 assertions).
+- [x] Phase 6: Implement optional moving-platform carry (full GUT: 516 tests, 3,227 assertions).
+- [x] Phase 7: Automated final verification complete (517 tests, 3,230 assertions); manual playtest per `plan-physics.md` remains.
 
 ## Skills Rework (plan-skills.md)
 
@@ -301,4 +301,4 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 
 ## Immediate next action
 
-- Continue P19 with Phase 3 of `plan-physics.md`: add gravity, landing, and resting behavior for reaction objects. P18 manual verification, P17 balance tuning, P16 Step 8b, and P16 Step 10 armor-buffer verification remain deferred/open.
+- P19 automated implementation is complete. Manual playtest remains for bow feel, Ore Surge/Boulder ground effectiveness, and chunk-drop hazards. P18 manual verification, P17 balance tuning, P16 Step 8b, and P16 Step 10 armor-buffer verification remain deferred/open.

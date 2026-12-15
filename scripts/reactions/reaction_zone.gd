@@ -1,5 +1,7 @@
 class_name ReactionZone
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## A.7's "Zone" footprint, implemented exactly per its own definition:
 ## "a lingering circular trigger applying its element's Charge, fixed at
 ## 1, per tick, decaying after ~6-10s." Used by Cinder Bloom (scorched
@@ -52,6 +54,7 @@ const ZONE_TINT := {
 
 var _tick_timer: float = 0.0
 var _lifetime_timer: float = 0.0
+var _motion = WorldMotionScript.new()
 
 
 func _ready() -> void:
@@ -60,7 +63,12 @@ func _ready() -> void:
 		var oldest: ReactionZone = _active_zones.pop_front()
 		if is_instance_valid(oldest):
 			oldest.queue_free()
+	call_deferred("_snap_to_floor")
 	queue_redraw()
+
+
+func _snap_to_floor() -> void:
+	_motion.snap_to_ground(self)
 
 
 ## Keeps _active_zones accurate however a Zone goes away — natural

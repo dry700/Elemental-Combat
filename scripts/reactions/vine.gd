@@ -1,5 +1,7 @@
 class_name Vine
 extends Node2D
+const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
+
 ## §4.8.6 — Spawned by Overgrowth Rank 2 (both favor branches).
 ##
 ## Holds the list of combatants that were rooted by the triggering
@@ -40,7 +42,11 @@ const MOC_HITS_TO_EXPLODE: int = 3
 ## Safety timeout — if never triggered, self-destruct and release roots
 ## after a reasonable window so combatants don't stay rooted forever.
 const TIMEOUT: float = 20.0
+const MAX_FALL_TIME: float = 3.0
 var _timer: float = 0.0
+var _fall_timer: float = 0.0
+var _resting: bool = false
+var _motion = WorldMotionScript.new()
 
 ## Visual
 const VINE_RADIUS: float = 8.0
@@ -56,7 +62,32 @@ func _ready() -> void:
 	# Build the Hurtbox child. Deferred for the same physics-flush reason
 	# as BaseProjectile and RustedChunk — spawned from inside handle_hit().
 	call_deferred("_setup_hurtbox")
+	call_deferred("_snap_spawn_to_ground")
 	queue_redraw()
+
+
+func _snap_spawn_to_ground() -> void:
+	_resting = _motion.snap_to_ground(self)
+	_motion.gravity_scale = 1.0 if _resting else 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if _resting:
+		if _motion.rest_step(self):
+			return
+		_resting = false
+		_fall_timer = 0.0
+
+	if _motion.gravity_scale <= 0.0:
+		return
+	_fall_timer += delta
+	if _fall_timer >= MAX_FALL_TIME:
+		_release_roots()
+		queue_free()
+		return
+	if not _motion.step(self, delta).is_empty():
+		_motion.velocity = Vector2.ZERO
+		_resting = true
 
 
 func _setup_hurtbox() -> void:
