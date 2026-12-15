@@ -54,6 +54,7 @@ const SKILL_SLAM_SHAKE_DURATION: float = 0.24
 @export var wall_slide_speed: float = 80.0
 @export var wall_jump_push_force: float = 100.0
 @export var wall_jump_up_force: float = 250.0
+@export var max_wall_jumps: int = 2
 
 ## --- Plunge Attack tuning ---
 @export var min_plunge_height: float = 40.0:
@@ -113,6 +114,7 @@ var cutscene_input_locked: bool = false
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _air_jumps_used: int = 0
+var _wall_jumps_used: int = 0
 var _dodge_timer: float = 0.0
 var _active_dodge_duration: float = 0.0
 var _active_dodge_iframe_window: Vector2 = Vector2.ZERO
@@ -348,6 +350,7 @@ func _update_timers(delta: float) -> void:
 	if is_on_floor():
 		_coyote_timer = coyote_time
 		_air_jumps_used = 0
+		_wall_jumps_used = 0
 	if state == State.JUMP or state == State.FALL or not is_on_floor():
 		_time_since_airborne = 0.0
 	else:
@@ -393,7 +396,6 @@ func _handle_move_and_jump(delta: float) -> void:
 		var wall_normal := get_wall_normal().x
 		if (wall_normal < 0 and input_dir > 0) or (wall_normal > 0 and input_dir < 0):
 			state = State.WALL_SLIDE
-			_air_jumps_used = 0
 			velocity.y = minf(velocity.y, wall_slide_speed)
 			
 
@@ -408,7 +410,8 @@ func _process_wall_slide(delta: float) -> void:
 	
 	velocity.y = minf(velocity.y + ProjectSettings.get_setting("physics/2d/default_gravity") * delta, wall_slide_speed)
 	
-	if _jump_buffer_timer > 0.0:
+	if _jump_buffer_timer > 0.0 and _wall_jumps_used < max_wall_jumps:
+		_wall_jumps_used += 1
 		velocity.x = wall_normal * wall_jump_push_force
 		velocity.y = -wall_jump_up_force
 		_jump_buffer_timer = 0.0
