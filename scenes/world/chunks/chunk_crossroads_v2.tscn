@@ -21,10 +21,6 @@ tile_set = ExtResource("2_1afqm")
 position = Vector2(48, 240)
 width_tiles = 4
 
-[node name="@StaticBody2D@36" parent="." unique_id=306426509 instance=ExtResource("3_413c1")]
-position = Vector2(193, 2)
-width_tiles = 4
-
 [node name="@StaticBody2D@37" parent="." unique_id=1466308766 instance=ExtResource("3_413c1")]
 position = Vector2(176, 104)
 width_tiles = 4
@@ -38,27 +34,33 @@ position = Vector2(202, 49)
 [node name="SpawnPoint_86" type="Node2D" parent="." unique_id=540019577]
 position = Vector2(216, 72)
 script = ExtResource("5_jsqsn")
+spawn_role = 1
 enemy_scene = ExtResource("6_os1j5")
 enemy_stats = ExtResource("7_3s0ka")
 
 [node name="SpawnPoint_692" type="Node2D" parent="." unique_id=1007151048]
 position = Vector2(88, 208)
 script = ExtResource("5_jsqsn")
+spawn_role = 1
 enemy_scene = ExtResource("6_os1j5")
 enemy_stats = ExtResource("7_3s0ka")
 
 [node name="SpawnPoint_297" type="Node2D" parent="." unique_id=1631805411]
-position = Vector2(344, 208)
+position = Vector2(344, 272)
 script = ExtResource("5_jsqsn")
 enemy_scene = ExtResource("6_os1j5")
 enemy_stats = ExtResource("7_3s0ka")
 
-[node name="_StaticBody2D_37" parent="." unique_id=2094238512 instance=ExtResource("3_413c1")]
-position = Vector2(187, 311)
-width_tiles = 4
-
 [node name="SpawnPoint_Shielder" type="Node2D" parent="."]
-position = Vector2(216, 208)
+position = Vector2(128, 272)
 script = ExtResource("5_jsqsn")
 enemy_scene = ExtResource("8_shielder_scene")
 enemy_stats = ExtResource("9_shielder_stats")
+
+[node name="TraversalBridge" parent="." instance=ExtResource("3_413c1")]
+position = Vector2(136, 144)
+width_tiles = 4
+
+[node name="LowerTraversalBridge" parent="." instance=ExtResource("3_413c1")]
+position = Vector2(96, 208)
+width_tiles = 4

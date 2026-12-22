@@ -1,6 +1,9 @@
 class_name MapGenerator
 extends RefCounted
 
+const MapLayoutScript := preload("res://scripts/world/map_gen/map_layout.gd")
+const ChunkCatalogueScript := preload("res://scripts/world/map_gen/chunk_catalogue.gd")
+
 const CHUNK_W := 416.0
 const CHUNK_H := 320.0
 
@@ -16,160 +19,57 @@ var grid: Dictionary # Vector2i -> int (mask)
 var start_cell: Vector2i
 var finish_cell: Vector2i
 var shop_cell: Vector2i = Vector2i(-1, -1)
-var chunk_paths: Dictionary = {} # Vector2i -> String; empty means generated fallback chunk.
+var reward_cell: Vector2i = Vector2i(-1, -1)
+var reward_kind: String = "chest"
+var reward_cleared: bool = false
+var chunk_paths: Dictionary = {} # Vector2i -> selected PackedScene path; empty until assigned or for emergency fallback.
 
 # A dictionary mapping mask (int) -> Array[PackedScene]
 var chunk_pool: Dictionary = {}
+var chunk_entries: Dictionary = {} # resource path -> catalogue metadata
+var seed: int = 0
+var rng := RandomNumberGenerator.new()
 
 func _init(w: int, h: int) -> void:
 	grid_w = w
 	grid_h = h
 	grid = {}
 
-func load_pool_from_dir(path: String) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
+func load_pool_from_dir(_path: String) -> void:
+	chunk_pool.clear()
+	chunk_entries.clear()
+	for entry in ChunkCatalogueScript.ENTRIES:
+		var scene_path := str(entry["path"])
+		if ResourceLoader.exists(scene_path):
+			var scene: PackedScene = load(scene_path) as PackedScene
+			if scene == null:
+				continue
+			var mask := int(entry["door_mask"])
+			chunk_entries[scene_path] = entry
+			if not chunk_pool.has(mask):
+				chunk_pool[mask] = []
+			chunk_pool[mask].append(scene)
+
+func generate(requested_seed: int = -1) -> void:
+	chunk_paths.clear()
+	reward_cleared = false
+	if requested_seed >= 0:
+		seed = requested_seed
+	else:
+		seed = Time.get_ticks_usec()
+	rng.seed = seed
+
+	var layout := MapLayoutScript.new(grid_w, grid_h)
+	if not layout.generate(rng):
+		push_error("MapGenerator: layout generation failed")
+		grid.clear()
 		return
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if file_name.ends_with(".tscn"):
-			var scene: PackedScene = load(path + "/" + file_name)
-			var state := scene.get_state()
-			var mask := -1
-			for i in range(state.get_node_property_count(0)):
-				if state.get_node_property_name(0, i) == "door_mask":
-					mask = state.get_node_property_value(0, i)
-					break
-			if mask != -1:
-				if not chunk_pool.has(mask):
-					chunk_pool[mask] = []
-				chunk_pool[mask].append(scene)
-		file_name = dir.get_next()
-
-func generate() -> void:
-	for attempt in range(8):
-		grid.clear()
-		chunk_paths.clear()
-		shop_cell = Vector2i(-1, -1)
-		var path: Array[Vector2i] = _generate_main_path()
-		if path.is_empty():
-			continue
-		if _try_place_shop(path, attempt >= 7):
-			return
-	if shop_cell == Vector2i(-1, -1):
-		grid.clear()
-		chunk_paths.clear()
-		shop_cell = Vector2i(-1, -1)
-		var fallback_path: Array[Vector2i] = _generate_main_path()
-		if not _try_place_shop(fallback_path, true):
-			push_warning("MapGenerator: failed to place a shop in the main path; using fallback path")
-
-func _generate_main_path() -> Array[Vector2i]:
-	var current := Vector2i(0, randi() % grid_h)
-	start_cell = current
-	grid[current] = 0
-	
-	var path: Array[Vector2i] = []
-	path.append(current)
-	while current.x < grid_w - 1:
-		var next_steps: Array[Vector2i] = []
-		for i in range(3):
-			next_steps.append(Vector2i(1, 0))
-		
-		if current.y > 0 and not grid.has(current + Vector2i(0, -1)):
-			next_steps.append(Vector2i(0, -1))
-		if current.y < grid_h - 1 and not grid.has(current + Vector2i(0, 1)):
-			next_steps.append(Vector2i(0, 1))
-		
-		var step: Vector2i = next_steps[randi() % next_steps.size()]
-		var next_cell := current + step
-		
-		var dir_to_next := 0
-		var dir_from_next := 0
-		if step == Vector2i(1, 0):
-			dir_to_next = DIR_RIGHT
-			dir_from_next = DIR_LEFT
-		elif step == Vector2i(0, -1):
-			dir_to_next = DIR_UP
-			dir_from_next = DIR_DOWN
-		elif step == Vector2i(0, 1):
-			dir_to_next = DIR_DOWN
-			dir_from_next = DIR_UP
-		
-		grid[current] |= dir_to_next
-		grid[next_cell] = dir_from_next
-		
-		current = next_cell
-		path.append(current)
-	
-	finish_cell = current
-	return path
-
-func _try_place_shop(path: Array[Vector2i], allow_vertical: bool) -> bool:
-	var candidates: Array[Dictionary] = []
-	for cell in path:
-		if cell == start_cell or cell == finish_cell:
-			continue
-		for dir_step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
-			if not allow_vertical and dir_step.y != 0:
-				continue
-			var neighbor: Vector2i = cell + dir_step
-			if neighbor.x < 0 or neighbor.x >= grid_w or neighbor.y < 0 or neighbor.y >= grid_h:
-				continue
-			if grid.has(neighbor):
-				continue
-			var dir_bit: int = _dir_bit_from_step(dir_step)
-			var score: int = 0
-			if dir_step.x != 0:
-				score += 2
-			var parent_mask: int = grid.get(cell, 0) | dir_bit
-			if chunk_pool.has(parent_mask):
-				score += 1
-			candidates.append({"cell": cell, "dir": dir_step, "score": score})
-	if candidates.is_empty():
-		return false
-	
-	var best_score := -1
-	for candidate in candidates:
-		best_score = maxi(best_score, int(candidate.get("score", 0)))
-	var best_candidates: Array[Dictionary] = []
-	for candidate in candidates:
-		if int(candidate.get("score", 0)) == best_score:
-			best_candidates.append(candidate)
-	var choice: Dictionary = best_candidates[randi() % best_candidates.size()]
-	var parent: Vector2i = choice.get("cell", start_cell)
-	var dir_step: Vector2i = choice.get("dir", Vector2i(1, 0))
-	var next_cell: Vector2i = parent + dir_step
-	var dir_bit: int = _dir_bit_from_step(dir_step)
-	var opposite_bit: int = _opposite_dir_bit(dir_bit)
-	grid[parent] |= dir_bit
-	grid[next_cell] = opposite_bit
-	shop_cell = next_cell
-	chunk_paths[shop_cell] = ""
-	return true
-
-func _dir_bit_from_step(step: Vector2i) -> int:
-	if step == Vector2i(1, 0):
-		return DIR_RIGHT
-	if step == Vector2i(-1, 0):
-		return DIR_LEFT
-	if step == Vector2i(0, -1):
-		return DIR_UP
-	if step == Vector2i(0, 1):
-		return DIR_DOWN
-	return 0
-
-func _opposite_dir_bit(dir_bit: int) -> int:
-	if dir_bit == DIR_UP:
-		return DIR_DOWN
-	if dir_bit == DIR_RIGHT:
-		return DIR_LEFT
-	if dir_bit == DIR_DOWN:
-		return DIR_UP
-	if dir_bit == DIR_LEFT:
-		return DIR_RIGHT
-	return 0
+	grid = layout.grid.duplicate(true)
+	start_cell = layout.start_cell
+	finish_cell = layout.finish_cell
+	reward_cell = layout.reward_cell
+	shop_cell = reward_cell
+	reward_kind = "mini_boss" if rng.randi_range(0, 1) == 0 else "chest"
 
 func build_map(parent: Node2D) -> void:
 	for cell in grid:
@@ -182,25 +82,136 @@ func build_map(parent: Node2D) -> void:
 			scene = load(scene_path) as PackedScene
 		if scene == null and has_saved_assignment and scene_path != "":
 			push_warning("MapGenerator: saved chunk '%s' is unavailable; using fallback" % scene_path)
-		if scene == null and not has_saved_assignment and chunk_pool.has(mask) and chunk_pool[mask].size() > 0:
-			var candidates: Array = chunk_pool[mask]
-			scene = candidates[randi() % candidates.size()]
-			chunk_paths[cell] = scene.resource_path
+		if scene == null and (not has_saved_assignment or scene_path.is_empty()):
+			var candidates: Array[PackedScene] = _get_superset_candidates(mask, get_cell_role(cell))
+			var varied: Array[PackedScene] = []
+			for candidate in candidates:
+				if not _has_adjacent_chunk_path(cell, candidate.resource_path):
+					varied.append(candidate)
+			if not varied.is_empty():
+				candidates = varied
+			if not candidates.is_empty():
+				scene = _pick_weighted_chunk(candidates)
+				chunk_paths[cell] = scene.resource_path
 		if scene != null:
 			chunk_node = scene.instantiate() as Node2D
 		else:
+			push_error("MapGenerator: no authored chunk available for cell %s mask %d; building emergency fallback" % [cell, mask])
 			chunk_paths[cell] = ""
 			chunk_node = _build_fallback_chunk(mask)
 			
 		chunk_node.position = Vector2(cell.x * CHUNK_W, cell.y * CHUNK_H)
 		parent.add_child(chunk_node)
+		_seal_extra_doors(chunk_node, mask)
+		_add_seam_bridges(chunk_node, mask)
 		
 		if cell == start_cell:
 			chunk_node.add_to_group("start_chunk")
 		if cell == finish_cell:
 			chunk_node.add_to_group("finish_chunk")
-		if cell == shop_cell:
-			chunk_node.add_to_group("shop_chunk")
+		if cell == reward_cell or cell == shop_cell:
+			chunk_node.add_to_group("reward_chunk")
+
+
+func _get_superset_candidates(mask: int, preferred_role: String = "") -> Array[PackedScene]:
+	var exact: Array[PackedScene] = []
+	var supersets: Array[PackedScene] = []
+	var role_exact: Array[PackedScene] = []
+	var role_supersets: Array[PackedScene] = []
+	for pool_mask in chunk_pool:
+		var scenes: Array = chunk_pool[pool_mask]
+		var chunk_mask := int(pool_mask)
+		for scene in scenes:
+			var entry: Dictionary = chunk_entries.get(scene.resource_path, {})
+			var roles: Array = entry.get("roles", [])
+			var role_matches := preferred_role.is_empty() or roles.has(preferred_role)
+			if chunk_mask == mask:
+				exact.append(scene)
+				if role_matches:
+					role_exact.append(scene)
+			elif (chunk_mask & mask) == mask:
+				supersets.append(scene)
+				if role_matches:
+					role_supersets.append(scene)
+	if not role_exact.is_empty():
+		return role_exact
+	if not role_supersets.is_empty():
+		return role_supersets
+	return exact if not exact.is_empty() else supersets
+
+
+func _has_adjacent_chunk_path(cell: Vector2i, resource_path: String) -> bool:
+	for neighbor in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if str(chunk_paths.get(cell + neighbor, "")) == resource_path:
+			return true
+	return false
+
+
+func _pick_weighted_chunk(candidates: Array[PackedScene]) -> PackedScene:
+	var total_weight := 0
+	for candidate in candidates:
+		var entry: Dictionary = chunk_entries.get(candidate.resource_path, {})
+		total_weight += maxi(1, int(entry.get("weight", 1)))
+	var roll := rng.randi_range(1, maxi(1, total_weight))
+	for candidate in candidates:
+		var entry: Dictionary = chunk_entries.get(candidate.resource_path, {})
+		roll -= maxi(1, int(entry.get("weight", 1)))
+		if roll <= 0:
+			return candidate
+	return candidates.back()
+
+
+func _seal_extra_doors(chunk_node: Node2D, mask: int) -> void:
+	var tile_map: TileMapLayer = null
+	for child in chunk_node.get_children():
+		if child is TileMapLayer:
+			tile_map = child as TileMapLayer
+			break
+	if tile_map == null:
+		return
+	var w_tiles := 26
+	var h_tiles := 20
+	var h_door_start := 10
+	var h_door_end := 16
+	var v_door_start := 13
+	var v_door_end := 18
+	for x in range(w_tiles):
+		var has_top_door := (mask & DIR_UP) != 0 and x >= h_door_start and x < h_door_end
+		var has_bottom_door := (mask & DIR_DOWN) != 0 and x >= h_door_start and x < h_door_end
+		for y in range(2):
+			if not has_top_door:
+				tile_map.set_cell(Vector2i(x, y), 1, Vector2i(0, 0), 0)
+		for y in range(h_tiles - 2, h_tiles):
+			if not has_bottom_door:
+				tile_map.set_cell(Vector2i(x, y), 1, Vector2i(0, 0), 0)
+	for y in range(h_tiles):
+		var has_left_door := (mask & DIR_LEFT) != 0 and y >= v_door_start and y < v_door_end
+		var has_right_door := (mask & DIR_RIGHT) != 0 and y >= v_door_start and y < v_door_end
+		for x in range(2):
+			if not has_left_door:
+				tile_map.set_cell(Vector2i(x, y), 1, Vector2i(0, 0), 0)
+		for x in range(w_tiles - 2, w_tiles):
+			if not has_right_door:
+				tile_map.set_cell(Vector2i(x, y), 1, Vector2i(0, 0), 0)
+
+
+func _add_seam_bridges(chunk_node: Node2D, mask: int) -> void:
+	var plat_scene := load("res://scenes/world/one_way_platform.tscn") as PackedScene
+	if plat_scene == null:
+		push_warning("MapGenerator: could not load seam bridge platform scene")
+		return
+	if (mask & DIR_UP) != 0:
+		var top_bridge = plat_scene.instantiate()
+		top_bridge.name = "AssemblerTopSeamBridge"
+		top_bridge.set("width_tiles", 6)
+		top_bridge.position = Vector2(10 * 16.0, 0.0)
+		chunk_node.add_child(top_bridge)
+	if (mask & DIR_DOWN) != 0:
+		var bottom_bridge = plat_scene.instantiate()
+		bottom_bridge.name = "AssemblerBottomSeamBridge"
+		bottom_bridge.set("width_tiles", 6)
+		bottom_bridge.position = Vector2(10 * 16.0, 304.0)
+		chunk_node.add_child(bottom_bridge)
 
 
 func get_map_bounds() -> Rect2:
@@ -222,6 +233,19 @@ func get_map_bounds() -> Rect2:
 	return Rect2(position, size)
 
 
+func get_cell_role(cell: Vector2i) -> String:
+	if cell == start_cell:
+		return "start"
+	if cell == finish_cell:
+		return "finish"
+	if cell == reward_cell:
+		return "reward"
+	var mask := int(grid.get(cell, 0))
+	if (mask & (DIR_UP | DIR_DOWN)) != 0:
+		return "traversal"
+	return "combat"
+
+
 func to_dict() -> Dictionary:
 	var cells: Array[Dictionary] = []
 	for y in range(grid_h):
@@ -236,31 +260,40 @@ func to_dict() -> Dictionary:
 				"chunk_path": str(chunk_paths.get(cell, "")),
 			})
 	return {
+		"version": 1,
+		"seed": seed,
 		"grid_w": grid_w,
 		"grid_h": grid_h,
 		"start_cell": [start_cell.x, start_cell.y],
 		"finish_cell": [finish_cell.x, finish_cell.y],
-		"shop_cell": [shop_cell.x, shop_cell.y],
+		"reward_cell": [reward_cell.x, reward_cell.y],
+		"shop_cell": [reward_cell.x, reward_cell.y],
+		"reward_kind": reward_kind,
+		"reward_cleared": reward_cleared,
 		"cells": cells,
 	}
 
 
 func load_layout(data: Dictionary) -> bool:
+	if int(data.get("version", 0)) != 1:
+		push_warning("MapGenerator: legacy or missing map_structure version; saved layout may be incompatible")
 	var saved_width := int(data.get("grid_w", 0))
 	var saved_height := int(data.get("grid_h", 0))
 	var saved_cells: Variant = data.get("cells", [])
 	var saved_start: Variant = data.get("start_cell", [])
 	var saved_finish: Variant = data.get("finish_cell", [])
-	var saved_shop: Variant = data.get("shop_cell", [-1, -1])
+	var saved_reward: Variant = data.get("reward_cell", data.get("shop_cell", [-1, -1]))
 	if saved_width != grid_w or saved_height != grid_h:
 		return false
 	if not saved_cells is Array or not saved_start is Array or not saved_finish is Array:
 		return false
 	if saved_start.size() != 2 or saved_finish.size() != 2:
 		return false
-	if "shop_cell" in data and not saved_shop is Array:
+	if "reward_cell" in data and not saved_reward is Array:
 		return false
-	if saved_shop is Array and saved_shop.size() != 2:
+	if "shop_cell" in data and not data["shop_cell"] is Array:
+		return false
+	if saved_reward is Array and saved_reward.size() != 2:
 		return false
 	var restored_grid: Dictionary = {}
 	var restored_paths: Dictionary = {}
@@ -276,18 +309,23 @@ func load_layout(data: Dictionary) -> bool:
 	var restored_finish := Vector2i(int(saved_finish[0]), int(saved_finish[1]))
 	if not restored_grid.has(restored_start) or not restored_grid.has(restored_finish):
 		return false
-	var restored_shop: Vector2i = Vector2i(-1, -1)
-	if saved_shop is Array:
-		restored_shop = Vector2i(int(saved_shop[0]), int(saved_shop[1]))
-		if restored_shop != Vector2i(-1, -1) and (not restored_grid.has(restored_shop)):
+	var restored_reward: Vector2i = Vector2i(-1, -1)
+	if saved_reward is Array:
+		restored_reward = Vector2i(int(saved_reward[0]), int(saved_reward[1]))
+		if restored_reward != Vector2i(-1, -1) and (not restored_grid.has(restored_reward)):
 			return false
 	grid = restored_grid
 	chunk_paths = restored_paths
 	start_cell = restored_start
 	finish_cell = restored_finish
-	shop_cell = restored_shop
-	if shop_cell != Vector2i(-1, -1):
-		chunk_paths[shop_cell] = ""
+	reward_cell = restored_reward
+	shop_cell = restored_reward
+	reward_kind = str(data.get("reward_kind", "chest"))
+	if reward_kind != "mini_boss":
+		reward_kind = "chest"
+	reward_cleared = bool(data.get("reward_cleared", false))
+	seed = int(data.get("seed", 0))
+	rng.seed = seed
 	return true
 
 func _build_fallback_chunk(mask: int) -> Node2D:

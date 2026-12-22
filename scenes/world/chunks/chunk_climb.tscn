@@ -21,10 +21,6 @@ tile_set = ExtResource("2_524b6")
 position = Vector2(160, 264)
 width_tiles = 6
 
-[node name="@StaticBody2D@5" parent="." unique_id=2127167170 instance=ExtResource("3_4cfno")]
-position = Vector2(185, 1)
-width_tiles = 6
-
 [node name="@StaticBody2D@6" parent="." unique_id=1820933008 instance=ExtResource("3_4cfno")]
 position = Vector2(256, 216)
 width_tiles = 6
@@ -60,12 +56,14 @@ width_tiles = 6
 [node name="SpawnPoint_920" type="Node2D" parent="." unique_id=106031859]
 position = Vector2(200, 232)
 script = ExtResource("5_4emov")
+spawn_role = 1
 enemy_scene = ExtResource("6_6ydcm")
 enemy_stats = ExtResource("7_3ut7p")
 
 [node name="SpawnPoint_68" type="Node2D" parent="." unique_id=1261694182]
 position = Vector2(296, 112)
 script = ExtResource("5_4emov")
+spawn_role = 1
 enemy_scene = ExtResource("8_j2mcr")
 enemy_stats = ExtResource("9_pb4gu")
 starting_element = &"kim"

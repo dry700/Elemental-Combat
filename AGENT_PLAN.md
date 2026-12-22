@@ -18,7 +18,7 @@ This is the working checklist for the project. It remains intentionally lightwei
 ## Phase order
 
 P0 â†’ P1 â†’ P2 â†’ P3 â†’ P4 â†’ P5 â†’ P6 â†’ P7 â†’ P8 â†’ P9 â†’ P10 â†’ P11 â†’ P12 â†’ P13 (Perfect Hit) â†’ P14 (Skill system) â†’ Shop & Skills Expansion (docs/plan-shop-and-skills.md) â†’ P15 (Boss Overhaul: Thá»• NgÆ°u, plan-boss.md) â†’ P16 (Skills Rework, plan-skills.md) â†’ P17 (Playstyle Upgrades, plan-upgrades.md)
-P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Projectiles and Reaction Objects, plan-physics.md) is active at the user's direction.
+P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Projectiles and Reaction Objects, plan-physics.md) is active at the user's direction. P20 (Map Generation Rework; see [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md)) has implementation and automated tests complete; traversal playtest remains. P21 is the in-game minimap workstream (see [plan-minimap.md](plan-minimap.md)); rendered verification fixed the off-screen panel offsets and focused viewport assertions pass.
 
 ## Playstyle Upgrades (plan-upgrades.md)
 
@@ -302,3 +302,29 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 ## Immediate next action
 
 - P19 automated implementation is complete. Manual playtest remains for bow feel, Ore Surge/Boulder ground effectiveness, and chunk-drop hazards. P18 manual verification, P17 balance tuning, P16 Step 8b, and P16 Step 10 armor-buffer verification remain deferred/open.
+
+## P20 — Map Generation Rework (P17 — Map generation rework plan.md)
+
+### Status
+- [x] Phase 0: Fix broken loading, spawn origin, vertical seams, procedural shop state, and retired chunk tooling; add focused regressions.
+- [x] Phase 1: Seed layout, chunk selection, and branch rewards; persist seed, version, chunk paths, and branch state; retain legacy-save compatibility.
+- [x] Phase 2: Add the chunk catalogue, exact/superset selection, extra-door sealing, and adjacent-repeat avoidance.
+- [x] Phase 3: Validate chunk size, doors, spawn markers and floor support; verify within-chunk and cross-chunk traversal in the platform-gap model (playtest pending).
+- [x] Phase 4: Add deterministic enemy-family spawn tables and tests for combat-cell population and distance pacing.
+- [x] Phase 5: Add horizontal straight, vertical shaft, and four corner mask variants; keep 4x3 after reviewing the gate results.
+- [ ] Manual playtest: confirm authored traversal and vertical seams; mirrored editor-tool variants remain a follow-up.
+## P21 — In-game Minimap (plan-minimap.md)
+
+### Status
+- [x] Phase 1: Add a read-only map snapshot and player-to-cell conversion.
+- [x] Phase 2: Build a compact, top-right minimap widget with connections and role markers.
+- [x] Phase 3: Connect widget visibility and updates to the current procedural room and HUD lifecycle.
+- [x] Phase 4: Add focused tests and tune readability at the configured viewport scale.
+- Focused verification: minimap unit and integration suites pass 9/9 tests (59 assertions); `test_map_generator_snapshot.gd` passes 16/16 tests (15,638 assertions). Full GUT previously had four unrelated failures: three persistence tests cannot write `user://` in the sandbox and one scattershot weapon-stat expectation fails.
+
+## P22 — Minimap Remake (plan-minimap-remake.md)
+
+### Status
+- [x] Phase 0: track visited cells per procedural room without save persistence; snapshots contain only visited cells and copied exits (7 unit tests / 51 assertions; 3 HUD integration tests / 17 assertions).
+- [x] Remake the minimap as a compact visited-room graph with exits and a player marker; hide unexplored rooms and raise the panel to 12 px from the top.
+- [x] Verify the rendered panel and focused/full test suites at the configured viewport scale (`576×324`, `2×` window scale; tuned exit stubs; `test_minimap.gd` 8/8, `test_minimap_hud.gd` 4/4; full GUT suite 540/541 with only unrelated `test_weapon_stats.gd::test_scattershot_resource_has_five_projectiles_across_thirty_degree_cone` failing).

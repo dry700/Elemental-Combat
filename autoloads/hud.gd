@@ -42,6 +42,7 @@ const SHOP_RUNE_PICKUP_SCRIPT := preload("res://scripts/items/shop_rune_pickup.g
 const LOADOUT_SELECT_SCRIPT := preload("res://scripts/ui/loadout_select.gd")
 const REACTION_PAIR_INDICATOR_SCRIPT := preload("res://scripts/ui/reaction_pair_indicator.gd")
 const SKILL_ENERGY_RING_SCRIPT := preload("res://scripts/ui/skill_energy_ring.gd")
+const MINIMAP_WIDGET_SCRIPT := preload("res://scripts/ui/minimap_widget.gd")
 
 const SLOT_SIZE: float = 40.0 * UI_SCALE
 const SLOT_SEPARATION: float = 8.0 * UI_SCALE
@@ -60,6 +61,10 @@ var _player_hp_fill: Control
 var _player_hp_label: Label
 var _qi_label: Label
 var _reaction_strip: HBoxContainer
+var _minimap_widget: MinimapWidget
+var _minimap_room: ProceduralRoomController
+var _minimap_last_cell: Vector2i = Vector2i(-1, -1)
+var _minimap_has_data: bool = false
 
 var _boss_panel: Control
 var _boss_name_label: Label
@@ -163,6 +168,9 @@ func _ready() -> void:
 
 	_build_player_hp_bar(root)
 	_build_qi_label(root)
+	_minimap_widget = MINIMAP_WIDGET_SCRIPT.new()
+	_minimap_widget.name = "ProceduralMinimap"
+	root.add_child(_minimap_widget)
 	_build_reaction_strip(root)
 	_build_slots(root)
 	_build_boss_panel(root)
@@ -492,9 +500,11 @@ func _make_rect(parent: Control, color: Color, pos: Vector2, size: Vector2) -> C
 
 func _process(_delta: float) -> void:
 	_refresh_player_ref()
+	_update_minimap()
 	_refresh_boss_ref()
 	
-	self.visible = (_player != null) or _upgrade_menu_active or _overlay_active or _pause_menu_active
+	self.visible = (_player != null) or _upgrade_menu_active or _overlay_active or _pause_menu_active \
+		or (_minimap_widget != null and is_instance_valid(_minimap_widget) and _minimap_widget.visible)
 	
 	_handle_pause_input()
 	_refresh_active_pickups()
@@ -507,6 +517,44 @@ func _process(_delta: float) -> void:
 	_update_pickup_prompts()
 	_update_overlay_visuals()
 	_update_upgrade_menu_visuals()
+
+
+func _update_minimap() -> void:
+	if _minimap_widget == null or not is_instance_valid(_minimap_widget):
+		return
+	# The room is installed by RunManager._advance() before start_run() marks
+	# the run active. Use the live room itself so the HUD cannot miss the first
+	# procedural room during that lifecycle handoff.
+	var room: Node = RunManager._current_room if RunManager != null else null
+	if room == null or not is_instance_valid(room) or not room is ProceduralRoomController:
+		if _minimap_widget.visible or _minimap_room != null or _minimap_has_data:
+			_minimap_widget.set_map_data({})
+		_minimap_room = null
+		_minimap_last_cell = Vector2i(-1, -1)
+		_minimap_has_data = false
+		return
+	var procedural_room := room as ProceduralRoomController
+	if procedural_room.map_gen == null or procedural_room.map_gen.grid.is_empty():
+		if _minimap_widget.visible or _minimap_has_data:
+			_minimap_widget.set_map_data({})
+		_minimap_room = null
+		_minimap_last_cell = Vector2i(-1, -1)
+		_minimap_has_data = false
+		return
+	var player_position: Variant = _player.global_position if _player != null and is_instance_valid(_player) else null
+	var current_cell := procedural_room.world_position_to_cell(player_position) if player_position is Vector2 else Vector2i(-1, -1)
+	if procedural_room != _minimap_room or current_cell != _minimap_last_cell:
+		if current_cell != Vector2i(-1, -1):
+			procedural_room.mark_cell_visited(current_cell)
+		var snapshot := procedural_room.get_minimap_snapshot(player_position)
+		_minimap_widget.set_map_data(snapshot)
+		_minimap_has_data = not (snapshot.get("visited_cells", []) as Array).is_empty()
+		_minimap_room = procedural_room
+		_minimap_last_cell = current_cell
+	var in_menu := _pause_menu_active or _upgrade_menu_active or _overlay_active
+	var should_show := _minimap_has_data and not in_menu
+	if _minimap_widget.visible != should_show:
+		_minimap_widget.visible = should_show
 
 
 func _build_pause_menu(root: Control) -> void:

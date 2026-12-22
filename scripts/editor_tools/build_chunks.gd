@@ -1,4 +1,6 @@
 extends SceneTree
+## RETIRED: P17 hand-authored chunks are maintained directly in .tscn files.
+## Do not run this generator; it overwrites hand-authored edits.
 
 const W_TILES = 26
 const H_TILES = 20

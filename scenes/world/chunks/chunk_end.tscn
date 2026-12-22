@@ -37,12 +37,14 @@ width_tiles = 5
 position = Vector2(248, 208)
 script = ExtResource("5_ie46f")
 enemy_scene = ExtResource("5_p8i8r")
+spawn_role = 2
 enemy_stats = SubResource("Resource_iqtta")
 
 [node name="SpawnPoint_284" type="Node2D" parent="." unique_id=790505569]
 position = Vector2(321, 180)
 script = ExtResource("5_ie46f")
 enemy_scene = ExtResource("5_p8i8r")
+spawn_role = 2
 enemy_stats = SubResource("Resource_oviik")
 starting_element = &"kim"
 

@@ -9,6 +9,11 @@ extends Node2D
 @export var boss_stats: BossStats  ## Boss scenes only — leave null for a normal enemy_scene.
 @export var starting_element: StringName = Elements.NONE
 @export var starting_charge: int = 1
+@export_enum("ground", "platform", "air") var spawn_role: int = 0
+
+
+func spawn_role_name() -> String:
+	return ["ground", "platform", "air"][clampi(spawn_role, 0, 2)]
 
 
 func spawn() -> Node:
@@ -49,7 +54,11 @@ func spawn() -> Node:
 		enemy.starting_element = starting_element
 	if "starting_charge" in enemy:
 		enemy.starting_charge = starting_charge
-	get_parent().add_child(enemy)
-	enemy.global_position = global_position
+	var parent := get_parent()
+	if parent is Node2D:
+		enemy.position = (parent as Node2D).to_local(global_position)
+	else:
+		enemy.global_position = global_position
+	parent.add_child(enemy)
 	queue_free()
 	return enemy

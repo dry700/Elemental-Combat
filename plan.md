@@ -1,6 +1,6 @@
 # Current Implementation Plan
 
-Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md). The Start Room, loadout randomizer, and tutorial merge are detailed in [plan-start-room.md](plan-start-room.md). Projectile and reaction-object physics are planned in [plan-physics.md](plan-physics.md).
+Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md). The Start Room, loadout randomizer, and tutorial merge are detailed in [plan-start-room.md](plan-start-room.md). Projectile and reaction-object physics are planned in [plan-physics.md](plan-physics.md). Map generation rework is tracked in [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md) (P20).
 
 ## Phase status
 
@@ -23,15 +23,16 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 - [x] P15 — Boss Overhaul: Thổ Ngưu (automated verification complete; interactive tuning remains; see [plan-boss.md](plan-boss.md))
 - [x] P16 — Skills Rework: passive slot, Flame Dash ram, unique signatures (see [plan-skills.md](plan-skills.md))
 - [x] P17 — Playstyle Upgrades: 9 playstyle upgrades, Finisher rework, shop card filtering (see [plan-upgrades.md](plan-upgrades.md))
-- [ ] P18 — Start Room, Loadout Randomizer, and Tutorial Merge — automated implementation complete; manual verification remains (see [plan-start-room.md](plan-start-room.md); supersedes P4 tutorial onboarding)
-- [ ] P19 — Physics for Projectiles and Reaction Objects — automated implementation and verification complete; manual playtest remains (see [plan-physics.md](plan-physics.md))
+- [x] P18 — Start Room, Loadout Randomizer, and Tutorial Merge — automated implementation complete; manual verification remains (see [plan-start-room.md](plan-start-room.md); supersedes P4 tutorial onboarding)
+- [x] P19 — Physics for Projectiles and Reaction Objects — automated implementation and verification complete; manual playtest remains (see [plan-physics.md](plan-physics.md))
+- [ ] P20 — Map Generation Rework — Phases 0–2 complete; validation, pacing tests, and authored shape coverage remain (see [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md))
 
 ## Verified current state
 
 - `CCResistance` is implemented and wired through `ElementalCombatant`.
 - `UpgradeManager` owns per-run Qi, upgrade rank curves, and spend tracking; safe getters `weapon_might_cost()` and `vitality_cost()` eliminate duplicate logic.
 - Procedural room exits are open from the start (`exit.locked = false`, Dead Cells style); boss room remains locked until defeat.
-- Procedural map generator carves a guaranteed dead-end shop branch (`shop_cell`) with no enemy spawns.
+- Procedural map generation has a seeded layout, export-safe chunk catalogue, superset door sealing, and a persisted mini-boss/chest reward branch; the fixed ShopRoom sequence remains unchanged.
 - Shop contains `ShopStation` (F interaction opens card menu), 30% max HP Restore option (`20 + 10 * uses`, no-op/free at full HP), a free baseline weapon rune, and two distinct priced weapon stalls (Light: 35, Medium: 45, Heavy: 55 Qi).
 - Refresh Shop fee is removed; continuous multi-purchases are supported in a single shop visit.
 - Loop persistence and scaling: `RunManager` tracks loops (`loop`); winning runs carry Qi, upgrades, held weapons, and equipped runes (`pending_weapon_rune`, `pending_secondary_weapon_rune`); enemy and boss HP and damage scale by `1.0 + 0.25 * (loop - 1)` via `EnemySpawnPoint.spawn()`; death resets to loop 1.

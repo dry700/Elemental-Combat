@@ -25,10 +25,6 @@ width_tiles = 6
 position = Vector2(19, -107)
 width_tiles = 6
 
-[node name="@StaticBody2D@16" parent="." unique_id=294056862 instance=ExtResource("3_cknea")]
-position = Vector2(185, 313)
-width_tiles = 4
-
 [node name="@StaticBody2D@17" parent="." unique_id=1140782631 instance=ExtResource("3_cknea")]
 position = Vector2(178, 115)
 width_tiles = 4
@@ -44,16 +40,23 @@ width_tiles = 4
 [node name="SpawnPoint_816" type="Node2D" parent="." unique_id=678627617]
 position = Vector2(216, 136)
 script = ExtResource("5_v30um")
+spawn_role = 1
 enemy_scene = ExtResource("6_8fgmm")
 enemy_stats = ExtResource("7_k1imn")
 
 [node name="SpawnPoint_548" type="Node2D" parent="." unique_id=1861200232]
-position = Vector2(88, 208)
+position = Vector2(88, 216)
 script = ExtResource("5_v30um")
+spawn_role = 1
 enemy_scene = ExtResource("8_t2fnh")
 enemy_stats = ExtResource("9_exgp5")
 starting_element = &"kim"
 
-[node name="OneWayPlatform2" parent="." unique_id=931274169 instance=ExtResource("3_cknea")]
-position = Vector2(182, 1)
-width_tiles = 6
+
+[node name="TraversalBridge" parent="." instance=ExtResource("3_cknea")]
+position = Vector2(136, 144)
+width_tiles = 4
+
+[node name="UpperTraversalBridge" parent="." instance=ExtResource("3_cknea")]
+position = Vector2(200, 52)
+width_tiles = 4

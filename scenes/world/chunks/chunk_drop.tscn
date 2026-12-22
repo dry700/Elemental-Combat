@@ -73,6 +73,7 @@ callback_mode_process = 1
 [node name="SpawnPoint_530" type="Node2D" parent="." unique_id=292733420]
 position = Vector2(88, 48)
 script = ExtResource("5_iyhi1")
+spawn_role = 1
 enemy_scene = ExtResource("6_dds26")
 enemy_stats = ExtResource("7_s1x1j")
 starting_element = &"kim"
@@ -80,10 +81,7 @@ starting_element = &"kim"
 [node name="SpawnPoint_383" type="Node2D" parent="." unique_id=813363650]
 position = Vector2(312, 120)
 script = ExtResource("5_iyhi1")
+spawn_role = 1
 enemy_scene = ExtResource("6_dds26")
 enemy_stats = ExtResource("7_s1x1j")
 starting_element = &"kim"
-
-[node name="_StaticBody2D_15" parent="." unique_id=1812458691 instance=ExtResource("3_h77mo")]
-position = Vector2(183, 313)
-width_tiles = 4

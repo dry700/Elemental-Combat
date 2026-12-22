@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world/chunks/chunk_crossroads_v2.tscn" id="base"]
+
+[node name="chunk_junction_uld" instance=ExtResource("base")]
+door_mask = 13

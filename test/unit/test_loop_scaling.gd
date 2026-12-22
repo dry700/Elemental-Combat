@@ -92,6 +92,21 @@ func test_loop_3_scales_node_exports_for_flying_enemy():
 	assert_almost_eq(enemy.max_health, 15.0, 0.01)
 	assert_almost_eq(enemy.damage, 15.0, 0.01)
 
+func test_spawn_point_sets_patrol_origin_before_adding_enemy():
+	var parent := Node2D.new()
+	parent.position = Vector2(416.0, 320.0)
+	add_child_autofree(parent)
+	var spawn_point := EnemySpawnPoint.new()
+	spawn_point.position = Vector2(104.0, 48.0)
+	spawn_point.enemy_scene = load("res://scenes/enemies/patrol_dummy.tscn")
+	parent.add_child(spawn_point)
+
+	var enemy := spawn_point.spawn() as PatrolDummy
+	assert_not_null(enemy)
+	autofree(enemy)
+	assert_almost_eq(enemy.global_position.x, 520.0, 0.01)
+	assert_almost_eq(enemy.global_position.y, 368.0, 0.01)
+
 func test_start_next_loop_increments_loop_and_preserves_upgrades():
 	RunManager.loop = 1
 	UpgradeManager.award_qi(100.0)

@@ -1,5 +1,5 @@
 [gd_scene format=3 uid="uid://bo4j5pql1r10"]
-[ext_resource type="Script" uid="uid://cx6y8v2q2s1p" path="res://autoloads/hud.gd" id="1_hud"]
+[ext_resource type="Script" uid="uid://d0es052rd5641" path="res://autoloads/hud.gd" id="1_hud"]
 
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_hp"]

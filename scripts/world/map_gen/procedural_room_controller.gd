@@ -1,16 +1,33 @@
 class_name ProceduralRoomController
 extends RoomController
 
-const LoadoutSelectScript := preload("res://scripts/ui/loadout_select.gd")
-const LoadoutRollerScript := preload("res://scripts/run/loadout_roller.gd")
-const ShopWeaponPickupScript := preload("res://scripts/items/shop_weapon_pickup.gd")
-const ShopSkillPickupScript := preload("res://scripts/items/shop_skill_pickup.gd")
-const SkillPoolScript := preload("res://scripts/resources/skills/skill_pool.gd")
+const SPAWN_TABLES := {
+	"brawler": [
+		{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
+		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
+	],
+	"spirit": [
+		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/kim_spirit_stats.tres", "element": "kim"},
+	],
+	"flyer": [
+		{"scene": "res://scenes/enemies/flying_enemy.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/swooper_enemy.tscn", "stats": ""},
+	],
+	"shooter": [
+		{"scene": "res://scenes/enemies/shooter_enemy.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/shooter_enemy_still.tscn", "stats": ""},
+	],
+	"support": [
+		{"scene": "res://scenes/enemies/shielder_enemy.tscn", "stats": "res://scripts/resources/enemies/shielder_stats.tres"},
+		{"scene": "res://scenes/enemies/armor_buffer_enemy.tscn", "stats": "res://scripts/resources/enemies/armor_buffer_stats.tres"},
+	],
+}
 
 var map_gen: MapGenerator
 var start_chunk: Node2D
 var finish_chunk: Node2D
 var saved_map_structure: Dictionary = {}
+var visited_cells: Dictionary = {} # Vector2i -> true; runtime-only minimap discovery state.
 
 func _init() -> void:
 	pass
@@ -23,6 +40,8 @@ func _enter_tree() -> void:
 			push_warning("ProceduralRoomController: saved map structure is invalid; generating a new layout")
 		map_gen.generate()
 	map_gen.build_map(self)
+	visited_cells.clear()
+	mark_cell_visited(map_gen.start_cell)
 	
 	# Find start and finish chunks among immediate children
 	for child in get_children():
@@ -84,98 +103,155 @@ func _ready() -> void:
 	if exit != null:
 		exit.locked = false
 		
-	for spawn_point in _spawn_points:
-		spawn_point.spawn()
+	_spawn_population_budgeted()
 		
-	_populate_shop()
+	_populate_reward_branch()
 	_check_cleared()
 
-func _populate_shop() -> void:
-	var shop_chunk: Node2D = null
+
+func _spawn_population_budgeted() -> void:
+	var support_counts: Dictionary = {}
+	var regular_counts: Dictionary = {}
+	for spawn_point in _spawn_points:
+		var chunk: Node = spawn_point.get_parent()
+		var cell := Vector2i.ZERO
+		if chunk is Node2D:
+			cell = Vector2i(roundi(chunk.position.x / MapGenerator.CHUNK_W), roundi(chunk.position.y / MapGenerator.CHUNK_H))
+		var role: String = map_gen.get_cell_role(cell)
+		if role in ["start", "finish", "reward"]:
+			spawn_point.queue_free()
+			continue
+		if is_near_open_door(int(map_gen.grid.get(cell, 0)), spawn_point.position):
+			spawn_point.queue_free()
+			continue
+		_configure_deterministic_spawn(spawn_point, cell)
+		var is_support := _spawn_family(spawn_point) == "support"
+		var key := chunk.get_instance_id() if chunk != null else spawn_point.get_instance_id()
+		if is_support:
+			var count := int(support_counts.get(key, 0))
+			if count >= 1:
+				spawn_point.queue_free()
+				continue
+			support_counts[key] = count + 1
+		else:
+			var regular_count := int(regular_counts.get(key, 0))
+			var distance_along_path := cell.x
+			var budget := regular_enemy_budget(role, distance_along_path, RunManager.loop)
+			if regular_count >= budget:
+				spawn_point.queue_free()
+				continue
+			regular_counts[key] = regular_count + 1
+		spawn_point.spawn()
+
+
+func _configure_deterministic_spawn(point: EnemySpawnPoint, cell: Vector2i) -> void:
+	var family := _spawn_family(point)
+	if not SPAWN_TABLES.has(family):
+		return
+	var choice := deterministic_family_entry(family, map_gen.seed, cell, point.name)
+	if choice.is_empty():
+		return
+	point.enemy_scene = load(str(choice["scene"])) as PackedScene
+	if not str(choice.get("stats", "")).is_empty():
+		point.enemy_stats = load(str(choice["stats"])) as EnemyStats
+	point.starting_element = StringName(str(choice.get("element", point.starting_element)))
+	if family == "flyer":
+		point.spawn_role = 2
+
+
+static func regular_enemy_budget(role: String, distance_along_path: int, loop_number: int) -> int:
+	if role in ["start", "finish", "reward"]:
+		return 0
+	return mini(4, 1 + maxi(distance_along_path, 0) / 2 + maxi(loop_number - 1, 0) / 2)
+
+
+static func is_near_open_door(door_mask: int, marker_position: Vector2, clearance: float = 56.0) -> bool:
+	var doors := {
+		MapGenerator.DIR_UP: Vector2(MapGenerator.CHUNK_W / 2.0, 0.0),
+		MapGenerator.DIR_RIGHT: Vector2(MapGenerator.CHUNK_W, MapGenerator.CHUNK_H * 0.75),
+		MapGenerator.DIR_DOWN: Vector2(MapGenerator.CHUNK_W / 2.0, MapGenerator.CHUNK_H),
+		MapGenerator.DIR_LEFT: Vector2(0.0, MapGenerator.CHUNK_H * 0.75),
+	}
+	for direction in doors:
+		if (door_mask & int(direction)) != 0 and marker_position.distance_to(doors[direction]) < clearance:
+			return true
+	return false
+
+
+static func deterministic_family_entry(family: String, map_seed: int, cell: Vector2i, marker_name: String) -> Dictionary:
+	var table: Array = SPAWN_TABLES.get(family, [])
+	if table.is_empty():
+		return {}
+	var local_rng := RandomNumberGenerator.new()
+	local_rng.seed = hash("%d:%d:%d:%s" % [map_seed, cell.x, cell.y, marker_name])
+	return table[local_rng.randi_range(0, table.size() - 1)].duplicate(true)
+
+
+static func family_variant_count(family: String) -> int:
+	return (SPAWN_TABLES.get(family, []) as Array).size()
+
+
+func _spawn_family(point: EnemySpawnPoint) -> String:
+	if point.enemy_scene == null:
+		return ""
+	var path := point.enemy_scene.resource_path
+	if "shielder" in path or "armor_buffer" in path:
+		return "support"
+	if "shooter" in path:
+		return "shooter"
+	if "flying" in path or "swooper" in path:
+		return "flyer"
+	if "test_dummy" in path and point.enemy_stats != null and point.enemy_stats.resource_path.contains("kim_spirit"):
+		return "spirit"
+	if "patrol_dummy" in path or "test_dummy" in path:
+		return "brawler"
+	return ""
+
+func _populate_reward_branch() -> void:
+	if map_gen == null or map_gen.reward_cleared:
+		return
+	var reward_chunk: Node2D = null
 	for child in get_children():
-		if child.is_in_group("shop_chunk"):
-			shop_chunk = child as Node2D
+		if child.is_in_group("reward_chunk"):
+			reward_chunk = child as Node2D
 			break
-	if shop_chunk == null:
+	if reward_chunk == null:
 		return
 	var floor_y := MapGenerator.CHUNK_H - 32.0 - 15.0
-	var station_script := preload("res://scripts/items/shop_station.gd")
-	var station = station_script.new()
-	station.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y + 9.0)
-	shop_chunk.add_child(station)
+	if map_gen.reward_kind == "mini_boss":
+		var spawn := EnemySpawnPoint.new()
+		spawn.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y)
+		spawn.enemy_scene = load("res://scenes/enemies/armor_buffer_enemy.tscn") as PackedScene
+		spawn.enemy_stats = load("res://scripts/resources/enemies/armor_buffer_stats.tres") as EnemyStats
+		reward_chunk.add_child(spawn)
+		var enemy := spawn.spawn()
+		if enemy != null:
+			enemy.tree_exiting.connect(func():
+				if is_instance_valid(map_gen):
+					map_gen.reward_cleared = true
+			)
+		return
 
-	var free_rune := RunePickup.new()
-	free_rune.set_rune(RuneRoller.default().roll(Elements.ALL[randi() % Elements.ALL.size()], RuneData.Target.WEAPON))
-	free_rune.position = Vector2(128.0, floor_y + 9.0)
-	shop_chunk.add_child(free_rune)
+	var chest := Node2D.new()
+	chest.name = "RewardChest"
+	chest.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y + 9.0)
+	var visual := Polygon2D.new()
+	visual.polygon = PackedVector2Array([
+		Vector2(-18, -10), Vector2(18, -10), Vector2(18, 10), Vector2(-18, 10)
+	])
+	visual.color = Color(0.85, 0.65, 0.25)
+	chest.add_child(visual)
+	reward_chunk.add_child(chest)
 
-	var held_skill_paths: Array[String] = []
-	var player: Player = RunManager._player if RunManager != null else null
-	if player != null:
-		for held_skill in [player.skill_1, player.skill_2]:
-			if held_skill != null and not held_skill.resource_path.is_empty():
-				held_skill_paths.append(held_skill.resource_path)
-	var shop_skill: SkillData = SkillPoolScript.roll(held_skill_paths)
-	if shop_skill != null:
-		var skill_pickup: SkillPickup = ShopSkillPickupScript.new()
-		skill_pickup.skill = shop_skill
-		skill_pickup.set("price", 60)
-		skill_pickup.position = Vector2(288.0, floor_y + 9.0)
-		shop_chunk.add_child(skill_pickup)
-
-	var stock := _get_shop_weapon_stock()
-	var stall_positions := [64.0, 352.0]
-	for index in mini(stock.size(), stall_positions.size()):
-		var weapon: WeaponStats = stock[index]
-		var pickup: WeaponPickup = ShopWeaponPickupScript.new()
-		pickup.weapon = weapon
-		pickup.slot = WeaponPickup.Slot.PRIMARY if index == 0 else WeaponPickup.Slot.SECONDARY
-		pickup.set("price", _shop_weapon_price(weapon))
-		pickup.position = Vector2(stall_positions[index], floor_y + 9.0)
-		shop_chunk.add_child(pickup)
-
-
-func _get_shop_weapon_stock() -> Array[WeaponStats]:
-	var paths: Array[String] = []
-	for path in LoadoutRollerScript.STARTING_WEAPON_PATHS:
-		paths.append(path)
-	for path in LoadoutSelectScript.SHOP_ONLY_WEAPON_PATHS:
-		paths.append(path)
-	for unlocked_path in SaveManager.get_unlocked_weapon_paths():
-		var path := str(unlocked_path)
-		if not paths.has(path):
-			paths.append(path)
-
-	var player: Player = RunManager._player if RunManager != null else null
-	var held_paths: Array[String] = []
-	if player != null:
-		if player.weapon != null and player.weapon.resource_path != "":
-			held_paths.append(player.weapon.resource_path)
-		if player.secondary_weapon != null and player.secondary_weapon.resource_path != "":
-			held_paths.append(player.secondary_weapon.resource_path)
-
-	var candidates: Array[WeaponStats] = []
-	for path in paths:
-		if path.get_file().begins_with("runed_") or held_paths.has(path):
-			continue
-		var weapon := load(path) as WeaponStats
-		if weapon == null:
-			push_warning("ProceduralRoomController: skipping invalid shop weapon resource %s" % path)
-			continue
-		candidates.append(weapon)
-	candidates.shuffle()
-	return candidates
-
-
-func _shop_weapon_price(weapon: WeaponStats) -> int:
-	match weapon.weight:
-		WeaponStats.Weight.LIGHT:
-			return 35
-		WeaponStats.Weight.MEDIUM:
-			return 45
-		WeaponStats.Weight.HEAVY:
-			return 55
-	return 45
+	var rune := RunePickup.new()
+	var element_index := map_gen.rng.randi_range(0, Elements.ALL.size() - 1)
+	rune.set_rune(RuneRoller.default().roll(Elements.ALL[element_index], RuneData.Target.WEAPON))
+	rune.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y - 16.0)
+	reward_chunk.add_child(rune)
+	rune.tree_exiting.connect(func():
+		if is_instance_valid(map_gen):
+			map_gen.reward_cleared = true
+	)
 
 func _find_spawn_points(node: Node) -> void:
 	for child in node.get_children():
@@ -189,6 +265,57 @@ func get_player_spawn_position() -> Vector2:
 			if child.is_in_group("player_spawn"):
 				return child.global_position
 	return Vector2.ZERO
+
+
+func world_position_to_cell(world_position: Vector2) -> Vector2i:
+	if map_gen == null:
+		return Vector2i(-1, -1)
+	var room_position := to_local(world_position)
+	var epsilon := 0.001
+	var local_x := room_position.x + epsilon if room_position.x >= 0.0 else room_position.x
+	var local_y := room_position.y + epsilon if room_position.y >= 0.0 else room_position.y
+	var cell := Vector2i(floori(local_x / MapGenerator.CHUNK_W), floori(local_y / MapGenerator.CHUNK_H))
+	return cell if map_gen.grid.has(cell) else Vector2i(-1, -1)
+
+
+func mark_cell_visited(cell: Vector2i) -> bool:
+	if map_gen == null or not map_gen.grid.has(cell) or visited_cells.has(cell):
+		return false
+	visited_cells[cell] = true
+	return true
+
+
+func get_minimap_snapshot(player_world_position: Variant = null) -> Dictionary:
+	if map_gen == null or map_gen.grid.is_empty():
+		return {}
+	var copied_cells: Dictionary = {}
+	var copied_exits: Dictionary = {}
+	var copied_visited: Array[Vector2i] = []
+	for cell in visited_cells:
+		if not map_gen.grid.has(cell):
+			continue
+		copied_cells[cell] = int(map_gen.grid[cell])
+		copied_exits[cell] = int(map_gen.grid[cell])
+		copied_visited.append(cell)
+	copied_visited.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y or (a.y == b.y and a.x < b.x)
+	)
+	var current_cell := Vector2i(-1, -1)
+	if player_world_position is Vector2:
+		current_cell = world_position_to_cell(player_world_position)
+	return {
+		"grid_w": map_gen.grid_w,
+		"grid_h": map_gen.grid_h,
+		"cells": copied_cells,
+		"visited_cells": copied_visited,
+		"exits": copied_exits,
+		"start_cell": map_gen.start_cell,
+		"finish_cell": map_gen.finish_cell,
+		"reward_cell": map_gen.reward_cell,
+		"reward_kind": map_gen.reward_kind,
+		"reward_cleared": map_gen.reward_cleared,
+		"current_cell": current_cell,
+	}
 
 
 func get_playtest_cells() -> Array[Vector2i]:
