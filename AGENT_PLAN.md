@@ -296,7 +296,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 ### Step 10 â€” Armor buffer support enemy
 - [x] Extend `SupportAI` to find allies without an active shield or armor buff and apply the configured effect.
 - [x] Add a killable armor buffer enemy with authored stats, a gold active-buff outline, and a spawn in `chunk_hallway_v2`.
-- [x] Reproduce its spawn in `scripts/editor_tools/build_chunks.gd`.
+- [x] Reproduce its spawn in the (now retired) chunk builder; P23 replaces that tooling with `scripts/editor_tools/scaffold_chunks.gd`, and enemy scenes/stats are assigned at runtime by the controller's composition planner.
 - [ ] Verify the armor application, mitigation, refresh behavior, and room placement.
 
 ## Immediate next action
@@ -328,3 +328,14 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Phase 0: track visited cells per procedural room without save persistence; snapshots contain only visited cells and copied exits (7 unit tests / 51 assertions; 3 HUD integration tests / 17 assertions).
 - [x] Remake the minimap as a compact visited-room graph with exits and a player marker; hide unexplored rooms and raise the panel to 12 px from the top.
 - [x] Verify the rendered panel and focused/full test suites at the configured viewport scale (`576×324`, `2×` window scale; tuned exit stubs; `test_minimap.gd` 8/8, `test_minimap_hud.gd` 4/4; full GUT suite 540/541 with only unrelated `test_weapon_stats.gd::test_scattershot_resource_has_five_projectiles_across_thirty_degree_cone` failing).
+
+## P23 — Chunk Diversity + Role-Aware Enemy Composition
+
+### Status
+- [x] Replace the retired `scripts/editor_tools/build_chunks.gd` with a write-new-only scaffolder (`chunk_scaffold.gd` + `scaffold_chunks.gd`): five seeded layout archetypes (staggered steps, central pillar, twin towers, sunken pit, zigzag climb), pure in-memory builders, self-contained door-contract validation, and a saved-text patch step that persists `EnemySpawnPoint` scripts and `spawn_role` (autoload-dependent scripts cannot compile under `-s` tools, so packed scenes are patched after save).
+- [x] Scaffold and catalogue a second authored variant for every previously single-variant mask: vertical (5), dead-end up (1) / down (4) for reward-branch variety, all four corners (3/6/9/12), both junctions (7/13), and drop (14). Every mask except start (2) and finish (8) now has ≥2 exact catalogue entries; all multi-variant weights are evened to 1 so variants alternate.
+- [x] Rework `ProceduralRoomController` population into a two-phase, geometry-aware planner: markers are culled per existing rules (start/finish/reward roles, door clearance), grouped per chunk, then assigned families deterministically via `composition_assignment` — air markers always flyers, platform markers lean shooter, ground markers alternate brawler/spirit, vertical-door chunks guarantee a flyer quota, and support stays capped at one marker gated to path distance ≥ 1. `SPAWN_TABLES` determinism, budget pacing (`regular_enemy_budget`), loop scaling, and door clearance are unchanged.
+- [x] Rotate the mini-boss reward branch among armor buffer, shielder, and stat-loaded test dummy using the new scaled `scripts/resources/enemies/mini_boss_stats.tres` (tier ELITE, 90 HP, 20 Qi), seeded by the persisted map seed; chest runs and the empty shop fallback are untouched, and `map_structure` v1 keeps loading (a legacy payload test proves saved `chunk_path` assignments never reshuffle).
+- [x] Restore the Training Bow's documented `effective_range = 180.0` in `scripts/resources/weapons/training_bow.tres`; the missing line was the one pre-existing red test (`test_scattershot_resource_has_five_projectiles_across_thirty_degree_cone`) and is unrelated to map generation.
+- [x] Verification: new `test/unit/test_chunk_diversity.gd` passes 6/6 (scaffold validation + door connectivity for every mask × archetype, catalogue variant counts, 100-seed variant-share balance < 80%, composition-planner rules, mini-boss rotation determinism/resources, legacy v1 snapshot load); `test_map_generator_snapshot.gd` passes 16/16 including the 1000-seed authored-chunk sweeps; full GUT suite passes 547/547 tests across 79 scripts with 0 failures.
+- [ ] Manual playtest: confirm v2 chunk variety in-editor, hand-tune any scaffolded layout that feels off, and check mini-boss rotation pacing against the reward loop.

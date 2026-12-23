@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EnemyStats" format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/enemy_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+tier = 1
+aggro_range = 110.0
+attack_range = 14.0
+chase_speed = 40.0
+damage = 12.0
+max_health = 90.0
+knockback_strength = 130.0
+attack_cooldown = 1.3
+telegraph_duration = 0.4
+special_telegraph_duration = 0.8
+active_window = 0.18
+special_attack_every = 3
+qi_reward = 20.0
+support_range = 200.0
+support_cooldown = 3.0
+support_shield_duration = 4.0
+support_armor_bonus = 15.0
+support_armor_duration = 5.0
+support_keep_distance = 110.0
+support_move_speed = 50.0

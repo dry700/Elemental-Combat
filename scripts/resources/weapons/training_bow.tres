@@ -22,6 +22,7 @@ reach = 6.0
 hitbox_radius = 4.0
 projectile_speed = 400.0
 projectile_lifetime = 1.5
+effective_range = 180.0
 has_heavy_attack = true
 heavy_max_hold = 0.6
 heavy_damage_mult = 1.6

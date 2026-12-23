@@ -1,0 +1,120 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/world/map_gen/chunk_base.gd" id="1_v2np5"]
+[ext_resource type="TileSet" path="res://scenes/world/chunks/chunk_tileset.tres" id="2_x75jw"]
+[ext_resource type="PackedScene" path="res://scenes/world/one_way_platform.tscn" id="3_as02r"]
+[ext_resource type="Script" path="res://scripts/world/one_way_platform.gd" id="4_s6j7r"]
+
+[ext_resource type="Script" path="res://scripts/world/enemy_spawn_point.gd" id="5_spawn"]
+
+[node name="Node2D" type="Node2D" unique_id=1741902008]
+script = ExtResource("1_v2np5")
+door_mask = 9
+
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1453513118]
+tile_map_data = PackedByteArray("AAAAAAAAAQAAAAAAAAAAAAEAAQAAAAAAAAAAAAIAAQAAAAAAAAAAAAMAAQAAAAAAAAAAAAQAAQAAAAAAAAAAAAUAAQAAAAAAAAAAAAYAAQAAAAAAAAAAAAcAAQAAAAAAAAAAAAgAAQAAAAAAAAAAAAkAAQAAAAAAAAAAAAoAAQAAAAAAAAAAAAsAAQAAAAAAAAAAAAwAAQAAAAAAAAAAABIAAQAAAAAAAAAAABMAAQAAAAAAAAABAAAAAQAAAAAAAAABAAEAAQAAAAAAAAABAAIAAQAAAAAAAAABAAMAAQAAAAAAAAABAAQAAQAAAAAAAAABAAUAAQAAAAAAAAABAAYAAQAAAAAAAAABAAcAAQAAAAAAAAABAAgAAQAAAAAAAAABAAkAAQAAAAAAAAABAAoAAQAAAAAAAAABAAsAAQAAAAAAAAABAAwAAQAAAAAAAAABABIAAQAAAAAAAAABABMAAQAAAAAAAAACAAAAAQAAAAAAAAACAAEAAQAAAAAAAAACABIAAQAAAAAAAAACABMAAQAAAAAAAAADAAAAAQAAAAAAAAADAAEAAQAAAAAAAAADABIAAQAAAAAAAAADABMAAQAAAAAAAAAEAAAAAQAAAAAAAAAEAAEAAQAAAAAAAAAEABIAAQAAAAAAAAAEABMAAQAAAAAAAAAFAAAAAQAAAAAAAAAFAAEAAQAAAAAAAAAFABIAAQAAAAAAAAAFABMAAQAAAAAAAAAGAAAAAQAAAAAAAAAGAAEAAQAAAAAAAAAGABIAAQAAAAAAAAAGABMAAQAAAAAAAAAHAAAAAQAAAAAAAAAHAAEAAQAAAAAAAAAHABIAAQAAAAAAAAAHABMAAQAAAAAAAAAIAAAAAQAAAAAAAAAIAAEAAQAAAAAAAAAIABIAAQAAAAAAAAAIABMAAQAAAAAAAAAJAAAAAQAAAAAAAAAJAAEAAQAAAAAAAAAJABIAAQAAAAAAAAAJABMAAQAAAAAAAAAKABIAAQAAAAAAAAAKABMAAQAAAAAAAAALABIAAQAAAAAAAAALABMAAQAAAAAAAAAMABIAAQAAAAAAAAAMABMAAQAAAAAAAAANABIAAQAAAAAAAAANABMAAQAAAAAAAAAOABIAAQAAAAAAAAAOABMAAQAAAAAAAAAPABIAAQAAAAAAAAAPABMAAQAAAAAAAAAQAAAAAQAAAAAAAAAQAAEAAQAAAAAAAAAQABIAAQAAAAAAAAAQABMAAQAAAAAAAAARAAAAAQAAAAAAAAARAAEAAQAAAAAAAAARABIAAQAAAAAAAAARABMAAQAAAAAAAAASAAAAAQAAAAAAAAASAAEAAQAAAAAAAAASABIAAQAAAAAAAAASABMAAQAAAAAAAAATAAAAAQAAAAAAAAATAAEAAQAAAAAAAAATABIAAQAAAAAAAAATABMAAQAAAAAAAAAUAAAAAQAAAAAAAAAUAAEAAQAAAAAAAAAUABIAAQAAAAAAAAAUABMAAQAAAAAAAAAVAAAAAQAAAAAAAAAVAAEAAQAAAAAAAAAVABIAAQAAAAAAAAAVABMAAQAAAAAAAAAWAAAAAQAAAAAAAAAWAAEAAQAAAAAAAAAWABIAAQAAAAAAAAAWABMAAQAAAAAAAAAXAAAAAQAAAAAAAAAXAAEAAQAAAAAAAAAXABIAAQAAAAAAAAAXABMAAQAAAAAAAAAYAAAAAQAAAAAAAAAYAAEAAQAAAAAAAAAYAAIAAQAAAAAAAAAYAAMAAQAAAAAAAAAYAAQAAQAAAAAAAAAYAAUAAQAAAAAAAAAYAAYAAQAAAAAAAAAYAAcAAQAAAAAAAAAYAAgAAQAAAAAAAAAYAAkAAQAAAAAAAAAYAAoAAQAAAAAAAAAYAAsAAQAAAAAAAAAYAAwAAQAAAAAAAAAYAA0AAQAAAAAAAAAYAA4AAQAAAAAAAAAYAA8AAQAAAAAAAAAYABAAAQAAAAAAAAAYABEAAQAAAAAAAAAYABIAAQAAAAAAAAAYABMAAQAAAAAAAAAZAAAAAQAAAAAAAAAZAAEAAQAAAAAAAAAZAAIAAQAAAAAAAAAZAAMAAQAAAAAAAAAZAAQAAQAAAAAAAAAZAAUAAQAAAAAAAAAZAAYAAQAAAAAAAAAZAAcAAQAAAAAAAAAZAAgAAQAAAAAAAAAZAAkAAQAAAAAAAAAZAAoAAQAAAAAAAAAZAAsAAQAAAAAAAAAZAAwAAQAAAAAAAAAZAA0AAQAAAAAAAAAZAA4AAQAAAAAAAAAZAA8AAQAAAAAAAAAZABAAAQAAAAAAAAAZABEAAQAAAAAAAAAZABIAAQAAAAAAAAAZABMAAQAAAAAAAAA=")
+tile_set = ExtResource("2_x75jw")
+
+[node name="OneWayPlatform" type="StaticBody2D" parent="." unique_id=2075659656 instance=ExtResource("3_as02r")]
+position = Vector2(96, 240)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@97" type="StaticBody2D" parent="." unique_id=41354796 instance=ExtResource("3_as02r")]
+position = Vector2(272, 216)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@98" type="StaticBody2D" parent="." unique_id=707002377 instance=ExtResource("3_as02r")]
+position = Vector2(96, 192)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@99" type="StaticBody2D" parent="." unique_id=32785924 instance=ExtResource("3_as02r")]
+position = Vector2(272, 168)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@100" type="StaticBody2D" parent="." unique_id=1663179466 instance=ExtResource("3_as02r")]
+position = Vector2(96, 264)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@101" type="StaticBody2D" parent="." unique_id=2030332561 instance=ExtResource("3_as02r")]
+position = Vector2(272, 240)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@102" type="StaticBody2D" parent="." unique_id=341953774 instance=ExtResource("3_as02r")]
+position = Vector2(96, 216)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@103" type="StaticBody2D" parent="." unique_id=1269680704 instance=ExtResource("3_as02r")]
+position = Vector2(272, 192)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@104" type="StaticBody2D" parent="." unique_id=993460216 instance=ExtResource("3_as02r")]
+position = Vector2(96, 168)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@105" type="StaticBody2D" parent="." unique_id=1302091472 instance=ExtResource("3_as02r")]
+position = Vector2(272, 144)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@106" type="StaticBody2D" parent="." unique_id=1518193635 instance=ExtResource("3_as02r")]
+position = Vector2(96, 120)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@107" type="StaticBody2D" parent="." unique_id=140226708 instance=ExtResource("3_as02r")]
+position = Vector2(272, 96)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@108" type="StaticBody2D" parent="." unique_id=1549852741 instance=ExtResource("3_as02r")]
+position = Vector2(96, 72)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 4
+
+[node name="@StaticBody2D@109" type="StaticBody2D" parent="." unique_id=727397102 instance=ExtResource("3_as02r")]
+position = Vector2(144, 48)
+collision_layer = 4
+script = ExtResource("4_s6j7r")
+width_tiles = 9
+
+[node name="SpawnPoint_9877_r0" type="Node2D" parent="." unique_id=1699633551]
+script = ExtResource("5_spawn")
+spawn_role = 0
+position = Vector2(128, 272)
+
+[node name="SpawnPoint_71909_r0" type="Node2D" parent="." unique_id=1750352326]
+script = ExtResource("5_spawn")
+spawn_role = 0
+position = Vector2(304, 272)
+
+[node name="SpawnPoint_65039_r1" type="Node2D" parent="." unique_id=34486908]
+script = ExtResource("5_spawn")
+spawn_role = 1
+position = Vector2(128, 204)
+
+[node name="SpawnPoint_74440_r2" type="Node2D" parent="." unique_id=1644559743]
+script = ExtResource("5_spawn")
+spawn_role = 2
+position = Vector2(160, 96)

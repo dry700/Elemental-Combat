@@ -947,8 +947,10 @@ temporary armor to the ally's normal damage mitigation and displays a warm
 outline while active. Both use the configured support range, cooldown, and
 keep-distance retreat cycle. They remain in the `enemies` group and must be
 killed to clear a room. The shielder and armor buffer are authored in
-`chunk_crossroads_v2` and `chunk_hallway_v2`, respectively, and both are
-reproduced by `scripts/editor_tools/build_chunks.gd`.
+`chunk_crossroads_v2` and `chunk_hallway_v2`, respectively; every chunk's
+enemy scenes/stats are (re)assigned at runtime by
+`ProceduralRoomController`'s composition planner, so scenes only carry
+placement markers.
 
 ---
 
@@ -1881,7 +1883,7 @@ The room-building algorithm operates on a fixed 4x3 grid of "chunks".
 
 ### 19.2 Chunk Architecture
 - **Dimensions:** Every chunk is strictly 416x320 pixels (26x20 tiles, at 16x16px per tile). Wall thickness is 2 tiles. Side doors span y=13 to y=18. Top/bottom doors span x=10 to x=16.
-- **Composition:** Hand-authored chunks are defined programmatically via `scripts/editor_tools/build_chunks.gd`. This macro outputs templates like `chunk_climb.tscn` and `chunk_drop.tscn`, pre-populated with `EnemySpawnPoint` markers.
+- **Composition:** Chunks are authored `.tscn` scenes (26x20 tile contract, door sockets, `OneWayPlatform` nodes, `EnemySpawnPoint` markers). Additional variants are emitted by the write-new-only scaffolder `scripts/editor_tools/scaffold_chunks.gd` (pure archetype builders in `chunk_scaffold.gd`) and then hand-tuned in the editor; the generator can never overwrite a hand-authored scene.
 - **Vertical Navigation:** 
   - To respect the player's 31.5px jump apex (Gravity 700, Jump Velocity -210), all vertical traversal utilizes `OneWayPlatform` nodes (instead of solid tiles). 
   - Platforms are spaced at exactly 1.5 tiles (24 pixels) vertically, guaranteeing the player can single-jump between them.

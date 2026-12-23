@@ -1,6 +1,13 @@
 class_name ProceduralRoomController
 extends RoomController
 
+const MINI_BOSS_STATS_PATH := "res://scripts/resources/enemies/mini_boss_stats.tres"
+const MINI_BOSS_ROTATION := [
+	{"scene": "res://scenes/enemies/armor_buffer_enemy.tscn"},
+	{"scene": "res://scenes/enemies/shielder_enemy.tscn"},
+	{"scene": "res://scenes/enemies/test_dummy.tscn"},
+]
+
 const SPAWN_TABLES := {
 	"brawler": [
 		{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
@@ -110,13 +117,14 @@ func _ready() -> void:
 
 
 func _spawn_population_budgeted() -> void:
-	var support_counts: Dictionary = {}
-	var regular_counts: Dictionary = {}
+	# Phase 1 — cull unusable markers and group survivors by owning chunk.
+	var by_chunk: Dictionary = {}
+	var chunk_order: Array[int] = []
 	for spawn_point in _spawn_points:
 		var chunk: Node = spawn_point.get_parent()
 		var cell := Vector2i.ZERO
 		if chunk is Node2D:
-			cell = Vector2i(roundi(chunk.position.x / MapGenerator.CHUNK_W), roundi(chunk.position.y / MapGenerator.CHUNK_H))
+			cell = Vector2i(roundi((chunk as Node2D).position.x / MapGenerator.CHUNK_W), roundi((chunk as Node2D).position.y / MapGenerator.CHUNK_H))
 		var role: String = map_gen.get_cell_role(cell)
 		if role in ["start", "finish", "reward"]:
 			spawn_point.queue_free()
@@ -124,28 +132,43 @@ func _spawn_population_budgeted() -> void:
 		if is_near_open_door(int(map_gen.grid.get(cell, 0)), spawn_point.position):
 			spawn_point.queue_free()
 			continue
-		_configure_deterministic_spawn(spawn_point, cell)
-		var is_support := _spawn_family(spawn_point) == "support"
 		var key := chunk.get_instance_id() if chunk != null else spawn_point.get_instance_id()
-		if is_support:
-			var count := int(support_counts.get(key, 0))
-			if count >= 1:
-				spawn_point.queue_free()
-				continue
-			support_counts[key] = count + 1
-		else:
-			var regular_count := int(regular_counts.get(key, 0))
-			var distance_along_path := cell.x
-			var budget := regular_enemy_budget(role, distance_along_path, RunManager.loop)
-			if regular_count >= budget:
-				spawn_point.queue_free()
-				continue
-			regular_counts[key] = regular_count + 1
-		spawn_point.spawn()
+		if not by_chunk.has(key):
+			by_chunk[key] = {"cell": cell, "role": role, "points": []}
+			chunk_order.append(key)
+		(by_chunk[key]["points"] as Array).append(spawn_point)
+	# Phase 2 — plan each chunk's composition from geometry, then spawn within caps.
+	for key in chunk_order:
+		var info: Dictionary = by_chunk[key]
+		var cell: Vector2i = info["cell"]
+		var role: String = info["role"]
+		var points: Array = info["points"]
+		var mask := int(map_gen.grid.get(cell, 0))
+		var marker_roles: Array = []
+		for point in points:
+			marker_roles.append(int((point as EnemySpawnPoint).spawn_role))
+		var families := composition_assignment(map_gen.seed, cell, mask, marker_roles, cell.x >= 1)
+		var budget := regular_enemy_budget(role, cell.x, RunManager.loop)
+		var support_spawned := false
+		var regular_spawned := 0
+		for index in points.size():
+			var point := points[index] as EnemySpawnPoint
+			var family: String = families[index]
+			if family == "support":
+				if support_spawned:
+					point.queue_free()
+					continue
+				support_spawned = true
+			else:
+				if regular_spawned >= budget:
+					point.queue_free()
+					continue
+				regular_spawned += 1
+			_configure_family_spawn(point, family, cell)
+			point.spawn()
 
 
-func _configure_deterministic_spawn(point: EnemySpawnPoint, cell: Vector2i) -> void:
-	var family := _spawn_family(point)
+func _configure_family_spawn(point: EnemySpawnPoint, family: String, cell: Vector2i) -> void:
 	if not SPAWN_TABLES.has(family):
 		return
 	var choice := deterministic_family_entry(family, map_gen.seed, cell, point.name)
@@ -157,6 +180,52 @@ func _configure_deterministic_spawn(point: EnemySpawnPoint, cell: Vector2i) -> v
 	point.starting_element = StringName(str(choice.get("element", point.starting_element)))
 	if family == "flyer":
 		point.spawn_role = 2
+
+
+## Deterministic, geometry-aware family plan for one chunk's markers.
+## Air markers always spawn flyers; platform markers lean shooter;
+## ground markers alternate brawler/spirit; chunks with a vertical door
+## always end up with at least one flyer; support is capped at one
+## marker and only when the chunk sits at path distance >= 1.
+static func composition_assignment(map_seed: int, cell: Vector2i, mask: int, marker_roles: Array, allow_support: bool = true) -> Array[String]:
+	var assignments: Array[String] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("compose:%d:%d:%d:%d" % [map_seed, cell.x, cell.y, marker_roles.size()])
+	var ground_seen := 0
+	for entry_role in marker_roles:
+		var role := int(entry_role)
+		var family := ""
+		if role == 2:
+			family = "flyer"
+		elif role == 1:
+			family = "shooter" if rng.randf() < 0.6 else "spirit"
+		else:
+			family = "brawler" if ground_seen % 2 == 0 else "spirit"
+			ground_seen += 1
+		assignments.append(family)
+	var has_vertical_door := (mask & (MapGenerator.DIR_UP | MapGenerator.DIR_DOWN)) != 0
+	if has_vertical_door and not assignments.has("flyer") and not assignments.is_empty():
+		var forced := false
+		for index in marker_roles.size():
+			if int(marker_roles[index]) == 1:
+				assignments[index] = "flyer"
+				forced = true
+				break
+		if not forced:
+			assignments[0] = "flyer"
+	if allow_support and not assignments.is_empty() and rng.randf() < 0.5:
+		for index in range(assignments.size() - 1, -1, -1):
+			if int(marker_roles[index]) != 2 and assignments[index] != "flyer":
+				assignments[index] = "support"
+				break
+	return assignments
+
+
+static func mini_boss_rotation_entry(map_seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("mini_boss:%d" % map_seed)
+	var table: Array = MINI_BOSS_ROTATION
+	return (table[rng.randi_range(0, table.size() - 1)] as Dictionary).duplicate(true)
 
 
 static func regular_enemy_budget(role: String, distance_along_path: int, loop_number: int) -> int:
@@ -191,22 +260,6 @@ static func family_variant_count(family: String) -> int:
 	return (SPAWN_TABLES.get(family, []) as Array).size()
 
 
-func _spawn_family(point: EnemySpawnPoint) -> String:
-	if point.enemy_scene == null:
-		return ""
-	var path := point.enemy_scene.resource_path
-	if "shielder" in path or "armor_buffer" in path:
-		return "support"
-	if "shooter" in path:
-		return "shooter"
-	if "flying" in path or "swooper" in path:
-		return "flyer"
-	if "test_dummy" in path and point.enemy_stats != null and point.enemy_stats.resource_path.contains("kim_spirit"):
-		return "spirit"
-	if "patrol_dummy" in path or "test_dummy" in path:
-		return "brawler"
-	return ""
-
 func _populate_reward_branch() -> void:
 	if map_gen == null or map_gen.reward_cleared:
 		return
@@ -219,10 +272,11 @@ func _populate_reward_branch() -> void:
 		return
 	var floor_y := MapGenerator.CHUNK_H - 32.0 - 15.0
 	if map_gen.reward_kind == "mini_boss":
+		var rotation := mini_boss_rotation_entry(map_gen.seed)
 		var spawn := EnemySpawnPoint.new()
 		spawn.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y)
-		spawn.enemy_scene = load("res://scenes/enemies/armor_buffer_enemy.tscn") as PackedScene
-		spawn.enemy_stats = load("res://scripts/resources/enemies/armor_buffer_stats.tres") as EnemyStats
+		spawn.enemy_scene = load(str(rotation["scene"])) as PackedScene
+		spawn.enemy_stats = load(MINI_BOSS_STATS_PATH) as EnemyStats
 		reward_chunk.add_child(spawn)
 		var enemy := spawn.spawn()
 		if enemy != null:
