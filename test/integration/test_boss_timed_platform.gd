@@ -2,6 +2,7 @@ extends GutTest
 
 const PLATFORM_SCENE_PATH := "res://scenes/world/one_way_platform.tscn"
 const BOSS_ROOM_PATH := "res://scenes/world/rooms/room_boss.tscn"
+const MOVING_CHUNK_PATH := "res://scenes/world/chunks/chunk_drop.tscn"
 
 
 func test_only_boss_arena_platforms_are_timed() -> void:
@@ -15,6 +16,26 @@ func test_only_boss_arena_platforms_are_timed() -> void:
 	var normal_platform := load(PLATFORM_SCENE_PATH).instantiate() as OneWayPlatform
 	add_child_autofree(normal_platform)
 	assert_false(normal_platform.timed_collapse_enabled)
+
+
+func test_one_way_platform_is_synchronized_with_physics() -> void:
+	var platform := load(PLATFORM_SCENE_PATH).instantiate() as OneWayPlatform
+	add_child_autofree(platform)
+
+	assert_true(platform is AnimatableBody2D)
+	assert_true(platform.sync_to_physics)
+
+
+func test_chunk_drop_animates_a_physics_synchronized_platform() -> void:
+	var chunk := load(MOVING_CHUNK_PATH).instantiate() as Node2D
+	add_child_autofree(chunk)
+
+	var animation_player := chunk.get_node("@StaticBody2D@15/AnimationPlayer") as AnimationPlayer
+	var platform := animation_player.get_parent() as OneWayPlatform
+
+	assert_true(platform is AnimatableBody2D)
+	assert_true(platform.sync_to_physics)
+	assert_eq(animation_player.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS)
 
 
 func test_timed_platform_warns_collapses_and_recovers() -> void:

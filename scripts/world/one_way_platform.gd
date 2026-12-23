@@ -1,5 +1,5 @@
 class_name OneWayPlatform
-extends StaticBody2D
+extends AnimatableBody2D
 
 @export var width_tiles: int = 3:
 	set(value):

@@ -58,19 +58,13 @@ func test_resting_object_resumes_falling_when_support_is_removed() -> void:
 
 
 func test_resting_object_follows_moved_platform() -> void:
-	var platform := StaticBody2D.new()
-	platform.collision_layer = WorldMotionScript.SOLID
-	platform.collision_mask = 0
-	platform.position = Vector2(0.0, 105.0)
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = Vector2(200.0, 10.0)
-	shape.shape = rectangle
-	platform.add_child(shape)
+	var platform := load("res://scenes/world/one_way_platform.tscn").instantiate() as OneWayPlatform
+	platform.width_tiles = 12
+	platform.position = Vector2(0.0, 96.0)
 	add_child_autofree(platform)
 
 	var object := Node2D.new()
-	object.position = Vector2(0.0, 99.5)
+	object.position = Vector2(96.0, 95.5)
 	add_child_autofree(object)
 	var motion = WorldMotionScript.new()
 	await get_tree().physics_frame
@@ -84,6 +78,74 @@ func test_resting_object_follows_moved_platform() -> void:
 	assert_true(motion.rest_step(object))
 	assert_almost_eq(object.global_position.x, start.x + 24.0, 0.1)
 	assert_almost_eq(object.global_position.y, start.y - 6.0, 0.1)
+
+
+func test_resting_object_falls_when_one_way_platform_collapses() -> void:
+	var platform := load("res://scenes/world/one_way_platform.tscn").instantiate() as OneWayPlatform
+	platform.position = Vector2(0.0, 100.0)
+	add_child_autofree(platform)
+
+	var object := Node2D.new()
+	object.position = Vector2(24.0, 99.5)
+	add_child_autofree(object)
+	var motion = WorldMotionScript.new()
+	await get_tree().physics_frame
+
+	assert_true(motion.snap_to_ground(object))
+	assert_true(motion.rest_step(object))
+	platform._collapse_platform()
+	await get_tree().physics_frame
+
+	assert_false(motion.rest_step(object))
+	motion.gravity_scale = 1.0
+	motion.step(object, 0.1)
+	assert_gt(object.global_position.y, 99.5)
+
+
+func test_character_body_is_carried_by_one_way_platform() -> void:
+	while not is_equal_approx(Engine.time_scale, 1.0):
+		await get_tree().process_frame
+
+	var physics_viewport := SubViewport.new()
+	physics_viewport.size = Vector2(256.0, 256.0)
+	physics_viewport.world_2d = World2D.new()
+	add_child_autofree(physics_viewport)
+
+	var platform := load("res://scenes/world/one_way_platform.tscn").instantiate() as OneWayPlatform
+	platform.position = Vector2(0.0, 100.0)
+	physics_viewport.add_child(platform)
+
+	var rider := CharacterBody2D.new()
+	rider.collision_layer = 0
+	rider.collision_mask = WorldMotionScript.ONE_WAY
+	rider.platform_floor_layers = WorldMotionScript.ONE_WAY
+	rider.position = Vector2(24.0, 96.0)
+	var rider_shape := CollisionShape2D.new()
+	var rider_rectangle := RectangleShape2D.new()
+	rider_rectangle.size = Vector2(8.0, 8.0)
+	rider_shape.shape = rider_rectangle
+	rider.add_child(rider_shape)
+	physics_viewport.add_child(rider)
+
+	await get_tree().physics_frame
+	rider.velocity = Vector2.DOWN * 30.0
+	rider.move_and_slide()
+	assert_true(rider.is_on_floor())
+
+	var starting_position := rider.global_position
+	platform.global_position += Vector2(6.0, 0.0)
+	await get_tree().physics_frame
+	rider.velocity = Vector2.ZERO
+	rider.move_and_slide()
+
+	assert_almost_eq(rider.global_position.x, starting_position.x + 6.0, 0.5)
+	var position_before_collapse := rider.global_position
+	platform._collapse_platform()
+	await get_tree().physics_frame
+	rider.velocity = Vector2.DOWN * 30.0
+	rider.move_and_slide()
+	assert_false(rider.is_on_floor())
+	assert_gt(rider.global_position.y, position_before_collapse.y)
 
 
 func test_caltrop_falls_to_floor_then_rests() -> void:
