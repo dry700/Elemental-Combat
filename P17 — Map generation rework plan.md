@@ -139,6 +139,8 @@ Done when combat density rises along the main path and no cell that should have 
 - Add one or two optional reward branches that are mini-boss or chest rooms, never shops.
 - Revisit grid size.
 
+Reward-tier expansion for the existing branch is tracked separately in [plan-reward-branch.md](plan-reward-branch.md).
+
 Mirroring left and right would roughly halve the work for side-facing shapes. Do it in an editor tool that rewrites tile and marker positions rather than with negative scale on physics nodes.
 
 - [ ] Add authored coverage for straight and vertical shaft shapes.
