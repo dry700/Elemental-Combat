@@ -1,6 +1,7 @@
 # Current Implementation Plan
 
 Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md). The Start Room, loadout randomizer, and tutorial merge are detailed in [plan-start-room.md](plan-start-room.md). Projectile and reaction-object physics are planned in [plan-physics.md](plan-physics.md). Map generation rework is tracked in [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md) (P20).
+The enemy perception and elemental-ability follow-up is planned in [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md).
 
 ## Phase status
 
@@ -72,6 +73,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 ## Deferred work
 
 - P17 — Playstyle Upgrades: implementation and automated verification are complete; in-game balance tuning remains.
+- Enemy AI Soft Upgrade: plan complete; wider aggro and role-specific elemental abilities are not implemented (see [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md)).
 - P18 — Start Room, Loadout Randomizer, and Tutorial Merge: implementation, full automated suite, and docs are complete; manual verification remains deferred in [plan-start-room.md](plan-start-room.md).
 - P19 — Physics for Projectiles and Reaction Objects: implementation is in progress in [plan-physics.md](plan-physics.md).
 
