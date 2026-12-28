@@ -1,6 +1,6 @@
 # Enemy AI Soft Upgrade
 
-Planning document only; implementation has not started. Builds on the
+Phase 1 is implemented and verified. The remaining phases build on the
 elemental roster currently present in the project.
 
 ## Goal
@@ -61,49 +61,49 @@ counterplay; this is not a boss or combat-system overhaul.
 
 ### Phase 1 — Wider perception
 
-- [ ] Apply the proposed 1.2x range increase to ordinary enemy archetypes,
+- [x] Apply the proposed 1.2x range increase to ordinary enemy archetypes,
   including resource-authored variants and script-configured ranges.
-- [ ] Preserve boss aggro values explicitly where `EnemyCombatAI` or
+- [x] Preserve boss aggro values explicitly where `EnemyCombatAI` or
   `EnemyStats` is shared.
-- [ ] Keep distance and SteamCloud visibility checks in the existing AI update
+- [x] Keep distance and SteamCloud visibility checks in the existing AI update
   paths; do not add expensive polling or cross-room detection.
-- [ ] Add boundary tests for noticing, retaining/loss of aggro, sight blocked
+- [x] Add boundary tests for noticing, retaining/loss of aggro, sight blocked
   by SteamCloud, and stationary enemies remaining in place.
 
 ### Phase 2 — Enemy ability foundation
 
-- [ ] Add a small enemy-only ability descriptor/controller for element,
+- [x] Add a small enemy-only ability descriptor/controller for element,
   cooldown, tell duration, target/area, damage, and control effect.
-- [ ] Reuse existing hitbox/projectile/AoE primitives where appropriate, while
+- [x] Reuse existing hitbox/projectile/AoE primitives where appropriate, while
   keeping enemy targeting and cooldown state separate from player loadouts.
-- [ ] Add a clear ground/area tell, then lock the aimed point for the active
+- [x] Add a clear ground/area tell, then lock the aimed point for the active
   window so the attack does not track unfairly after commitment.
-- [ ] Reuse the existing disable/death interruption rules; ensure active
+- [x] Reuse the existing disable/death interruption rules; ensure active
   hitboxes and telegraph VFX are cleaned up.
 
 ### Phase 3 — First role-specific abilities
 
-- [ ] Give the Thổ GreatswordEnemy a telegraphed Seismic Slam: a ground tell,
+- [x] Give the Thổ GreatswordEnemy a telegraphed Seismic Slam: a ground tell,
   bounded shockwave/area hit, Thổ damage, and a recovery window.
-- [ ] Give stationary elemental shooters a ground-targeted AoE signature that
+- [x] Give stationary elemental shooters a ground-targeted AoE signature that
   supplements rather than replaces their existing aimed shot.
-- [ ] Use element-matched enemy tuning for each active stationary-shooter
+- [x] Use element-matched enemy tuning for each active stationary-shooter
   variant: Kim shard burst, Hỏa ember burst, Thủy wave/pull, Mộc root patch
   where that variant is spawned, and Thổ tremor.
-- [ ] Keep enemy ability damage, radius, cooldown, and control weaker or slower
+- [x] Keep enemy ability damage, radius, cooldown, and control weaker or slower
   than player versions as appropriate; the player must have time to evade.
 
 ### Phase 4 — Elemental roster coverage
 
-- [ ] Build a coverage table from the active `SPAWN_TABLES` entries and ensure
+- [x] Build a coverage table from the active `SPAWN_TABLES` entries and ensure
   every spawned elemental variant has at least one ability matching its
   element.
-- [ ] Adapt the delivery to the enemy role: heavy melee uses a committed
+- [x] Adapt the delivery to the enemy role: heavy melee uses a committed
   close-range/ground attack, stationary ranged uses a marked area, and mobile
   ranged enemies use a bounded projectile or swoop pattern.
-- [ ] Share a small set of data-driven behavior templates rather than creating
+- [x] Share a small set of data-driven behavior templates rather than creating
   a separate AI script for every element/family pair.
-- [ ] Preserve neutral variants' existing attacks without granting elemental
+- [x] Preserve neutral variants' existing attacks without granting elemental
   abilities unless explicitly authored.
 
 ### Phase 5 — Verification and tuning

@@ -68,3 +68,7 @@ extends EnemyStats
 @export var rock_cooldown: float = 5.0
 @export var rock_telegraph_duration: float = 0.65
 @export var rock_aim_distance: float = 190.0
+
+
+func _init() -> void:
+	aggro_range = 90.0

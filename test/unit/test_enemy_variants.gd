@@ -164,6 +164,50 @@ func test_elemental_flyer_swooper_and_shooter_preserve_starting_element() -> voi
 		assert_true(chance > 0.0 and chance < 1.0, "rune drop chance should be bounded on %s" % pair[0])
 
 
+func test_stationary_elemental_shooters_get_matching_signature_abilities() -> void:
+	for element in Elements.ALL:
+		var shooter := load("res://scenes/enemies/shooter_enemy_still.tscn").instantiate() as ShooterEnemy
+		shooter.starting_element = element
+		add_child_autofree(shooter)
+
+		var controller := shooter.get("_signature_ability") as EnemyAbilityController
+		assert_not_null(controller, "stationary elemental shooter needs a signature area attack")
+		assert_eq(controller.ability.element, element)
+		assert_gt(controller.ability.radius, 0.0)
+		assert_gt(controller.ability.telegraph_duration, 0.0)
+
+	var moving_shooter := load("res://scenes/enemies/shooter_enemy.tscn").instantiate() as ShooterEnemy
+	moving_shooter.starting_element = Elements.HOA
+	add_child_autofree(moving_shooter)
+	var moving_controller := moving_shooter.get("_signature_ability") as EnemyAbilityController
+	assert_not_null(moving_controller)
+	assert_eq(moving_controller.ability.element, Elements.HOA)
+	assert_eq(moving_controller.ability.delivery, EnemyAbilityData.Delivery.PROJECTILE)
+
+
+func test_every_spawned_elemental_variant_has_a_matching_signature_ability() -> void:
+	var seen_elements: Dictionary = {}
+	for family in ["brawler", "spirit", "flyer", "shooter"]:
+		for entry in ProceduralRoomScript.SPAWN_TABLES[family]:
+			if not entry.has("element"):
+				continue
+			var element := StringName(str(entry["element"]))
+			var enemy := load(str(entry["scene"])).instantiate() as Node2D
+			enemy.set("starting_element", element)
+			var stats_path := str(entry.get("stats", ""))
+			if not stats_path.is_empty():
+				enemy.set("enemy_stats", load(stats_path))
+			add_child_autofree(enemy)
+
+			var controller := enemy.get("_signature_ability") as EnemyAbilityController
+			assert_not_null(controller, "%s has no signature ability" % entry["scene"])
+			assert_eq(controller.ability.element, element, "%s ability should match its spawn element" % entry["scene"])
+			seen_elements[element] = true
+
+	for element in Elements.ALL:
+		assert_true(seen_elements.has(element), "no active enemy variant has a signature ability for %s" % element)
+
+
 func test_elemental_resting_tint_and_charged_feedback_colors() -> void:
 	var swooper := load("res://scenes/enemies/swooper_enemy.tscn").instantiate() as Node2D
 	swooper.set("starting_element", Elements.KIM)

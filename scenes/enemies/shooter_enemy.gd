@@ -5,7 +5,7 @@ signal defeated
 
 @export var max_health: float = 25.0
 @export var move_speed: float = 50.0
-@export var aggro_range: float = 200.0
+@export var aggro_range: float = 240.0
 @export var attack_range: float = 160.0
 @export var can_move: bool = true
 @export var attack_cooldown_moving: float = 2.5
@@ -34,6 +34,7 @@ var _current_health: float = 0.0
 var _is_dead: bool = false
 var _cooldown_timer: float = 0.0
 var _is_telegraphing: bool = false
+var _signature_ability: EnemyAbilityController
 var _base_color: Color
 var _is_flashing: bool = false
 const DamagePopup = preload("res://scripts/ui/damage_number.gd")
@@ -61,6 +62,17 @@ func _ready() -> void:
 	_current_health = max_health
 	health_bar.value = 100.0
 	add_to_group("enemies")
+	if starting_element != Elements.NONE:
+		_signature_ability = EnemyAbilityController.new()
+		var role := EnemyAbilityData.Role.STATIONARY_RANGED if not can_move else EnemyAbilityData.Role.MOBILE_RANGED
+		_signature_ability.ability = EnemyAbilityData.signature_for(
+			starting_element,
+			role,
+			damage,
+			55.0,
+			minf(aggro_range, attack_range)
+		)
+		add_child(_signature_ability)
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -77,13 +89,25 @@ func _physics_process(delta: float) -> void:
 		velocity.y += ProjectSettings.get_setting("physics/2d/default_gravity") * delta
 		
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if _signature_ability != null:
+		var ability_target: Node2D
+		if player != null and not elemental.is_disabled() and not _is_telegraphing:
+			var distance := global_position.distance_to(player.global_position)
+			var can_target := distance <= aggro_range and distance <= attack_range
+			if can_target and not SteamCloud.blocks_vision(global_position, player.global_position):
+				ability_target = player
+		_signature_ability.update_for_target(delta, ability_target, _is_dead or elemental.is_disabled())
+		if _signature_ability.is_busy():
+			velocity.x = 0.0
+			move_and_slide()
+			return
 	
 	if elemental.is_disabled() or _is_telegraphing:
 		velocity.x = 0.0
 		move_and_slide()
 		return
 		
-	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player != null:
 		var dir_val: float = sign(player.global_position.x - global_position.x)
 		if dir_val != 0.0:
@@ -195,6 +219,8 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	if _signature_ability != null:
+		_signature_ability.cancel()
 	defeated.emit()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)
@@ -222,3 +248,5 @@ func _update_facing() -> void:
 		visual.scale.x = absf(visual.scale.x) * facing
 	if visual_polygon != null:
 		visual_polygon.scale.x = absf(visual_polygon.scale.x) * facing
+
+

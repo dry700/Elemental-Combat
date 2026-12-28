@@ -68,6 +68,33 @@ func test_interrupt_disables_hitbox_and_resets_to_cooldown() -> void:
 	assert_false(hitbox.monitoring)
 
 
+func test_tho_charged_attack_uses_committed_seismic_slam_area() -> void:
+	var enemy := GreatswordEnemyScene.instantiate() as GreatswordEnemy
+	var stats := (load("res://scripts/resources/enemies/tho_greatsword_stats.tres") as EnemyStats).duplicate() as EnemyStats
+	stats.special_attack_every = 1
+	stats.special_telegraph_duration = 0.5
+	enemy.enemy_stats = stats
+	enemy.starting_element = Elements.THO
+	add_child_autofree(enemy)
+
+	var player := Node2D.new()
+	player.global_position = Vector2(70.0, 0.0)
+	add_child_autofree(player)
+	enemy._start_windup(player)
+
+	var controller := enemy.get("_signature_ability") as EnemyAbilityController
+	assert_true(enemy.is_charged_attack())
+	assert_true(enemy.get("_is_elemental_slam"))
+	assert_eq(controller.ability.element, Elements.THO)
+	assert_true(controller.is_busy())
+	controller.update(0.5, null)
+	assert_true((controller.get("_hitbox") as Hitbox).monitoring)
+
+	enemy._start_swing()
+	assert_false((enemy.get("_hitbox") as Hitbox).monitoring, "the slam replaces rather than stacks with the sword cleave")
+	assert_eq(enemy.get("_state"), GreatswordEnemy.State.SWING)
+
+
 func _attack_signals(node: Node) -> Array[Label]:
 	var out: Array[Label] = []
 	for child in node.get_children():

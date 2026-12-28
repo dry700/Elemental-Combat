@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="WeaponStats" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponStats" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/weapons/weapon_stats.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/resources/weapons/combo_step_data.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/sword.png" id="3_sword"]
 
 [sub_resource type="Resource" id="down"]
 script = ExtResource("2")
@@ -21,6 +22,7 @@ swing_rotation_end_deg = 15.0
 [resource]
 script = ExtResource("1")
 weapon_name = "Saber"
+weapon_texture = ExtResource("3_sword")
 weight = 1
 damage = 12.0
 perfect_condition = 7

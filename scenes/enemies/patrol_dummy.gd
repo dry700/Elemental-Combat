@@ -29,6 +29,7 @@ const DamagePopup = preload("res://scripts/ui/damage_number.gd")
 
 var elemental := ElementalCombatant.new()
 var combat_ai: EnemyCombatAI
+var _signature_ability: EnemyAbilityController
 var _current_health: float = 0.0
 var _is_dead: bool = false
 
@@ -71,6 +72,16 @@ func _ready() -> void:
 		combat_ai.can_chase = true
 		add_child(combat_ai)
 		combat_ai.telegraph_started.connect(_on_telegraph_started)
+		if starting_element != Elements.NONE:
+			_signature_ability = EnemyAbilityController.new()
+			_signature_ability.ability = EnemyAbilityData.signature_for(
+				starting_element,
+				EnemyAbilityData.Role.SPIRIT,
+				enemy_stats.damage,
+				enemy_stats.knockback_strength,
+				enemy_stats.aggro_range
+			)
+			add_child(_signature_ability)
 	else:
 		health_bar.visible = false
 
@@ -90,8 +101,19 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if combat_ai != null and player != null:
+	var ability_target: Node2D
+	if player != null and combat_ai != null and not elemental.is_disabled():
+		var distance := global_position.distance_to(player.global_position)
+		if distance <= enemy_stats.aggro_range and distance > enemy_stats.attack_range:
+			ability_target = player
+	if _signature_ability != null:
+		_signature_ability.update_for_target(delta, ability_target, _is_dead or elemental.is_disabled())
+	if combat_ai != null and player != null and (_signature_ability == null or not _signature_ability.is_busy()):
 		combat_ai.update(delta, player.global_position)
+	if _signature_ability != null and _signature_ability.is_busy():
+		velocity.x = 0.0
+		move_and_slide()
+		return
 
 	if combat_ai != null and combat_ai.is_engaged():
 		_process_combat_movement(player)
@@ -105,7 +127,7 @@ func _physics_process(delta: float) -> void:
 ## patrol movement entirely, same override relationship
 ## elemental.is_disabled() already has over patrol below.
 func _process_combat_movement(player: Node2D) -> void:
-	if elemental.is_disabled():
+	if elemental.is_disabled() or (_signature_ability != null and _signature_ability.is_busy()):
 		velocity.x = 0.0
 		return
 	if player != null:
@@ -201,6 +223,8 @@ func _die() -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	if _signature_ability != null:
+		_signature_ability.cancel()
 	defeated.emit()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)

@@ -7,7 +7,7 @@ extends CharacterBody2D
 @export var max_health: float = 12.0
 @export var float_speed: float = 55.0
 @export var swoop_speed: float = 350.0
-@export var aggro_range: float = 220.0
+@export var aggro_range: float = 264.0
 @export var attack_range: float = 140.0
 @export var attack_cooldown: float = 3.0
 @export var telegraph_duration: float = 0.4
@@ -53,6 +53,7 @@ var _swoop_dir: Vector2 = Vector2.ZERO
 
 var _hitbox: Hitbox
 var _dash_line: Line2D
+var _signature_ability: EnemyAbilityController
 const DamagePopup = preload("res://scripts/ui/damage_number.gd")
 const AttackSignalPopup = preload("res://scripts/ui/attack_signal.gd")
 
@@ -74,6 +75,16 @@ func _ready() -> void:
 	_current_health = max_health
 	health_bar.value = 100.0
 	add_to_group("enemies")
+	if starting_element != Elements.NONE:
+		_signature_ability = EnemyAbilityController.new()
+		_signature_ability.ability = EnemyAbilityData.signature_for(
+			starting_element,
+			EnemyAbilityData.Role.MOBILE_MELEE,
+			damage,
+			knockback_strength,
+			minf(aggro_range, attack_range)
+		)
+		add_child(_signature_ability)
 	
 	# Setup native Hitbox for the swoop attack
 	_hitbox = Hitbox.new()
@@ -112,11 +123,22 @@ func _physics_process(delta: float) -> void:
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
 	
 	if elemental.is_disabled():
+		if _signature_ability != null:
+			_signature_ability.update(delta, null, true)
 		if _dash_line != null:
 			_dash_line.visible = false
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
+
+	if _signature_ability != null:
+		_signature_ability.update(delta, null, _is_dead)
+		if _signature_ability.is_busy():
+			if _dash_line != null:
+				_dash_line.visible = false
+			velocity = Vector2.ZERO
+			move_and_slide()
+			return
 		
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	
@@ -164,6 +186,9 @@ func _process_hover(player: Node2D, delta: float) -> void:
 
 		# Must fly to the player's height level before telegraphing a horizontal ram.
 		if height_aligned and dist <= attack_range and _cooldown_timer <= 0.0:
+			if _signature_ability != null and _signature_ability.try_start(player):
+				velocity = Vector2.ZERO
+				return
 			_start_telegraph(player)
 			return
 
@@ -260,6 +285,8 @@ func _apply_damage(amount: float, is_perfect: bool = false) -> void:
 
 func _die() -> void:
 	_is_dead = true
+	if _signature_ability != null:
+		_signature_ability.cancel()
 	hurtbox.invulnerable = true
 	_hitbox.disable()
 	if _dash_line != null:

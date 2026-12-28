@@ -51,6 +51,7 @@ var _state_timer: float = 0.0
 var _cooldown_timer: float = 0.0
 var _attack_count: int = 0
 var _current_is_charged: bool = false
+var _is_elemental_slam: bool = false
 var _attack_direction: float = 1.0
 
 var _current_health: float = 0.0
@@ -62,6 +63,7 @@ var _patrol_direction: int = 1
 var _hitbox: Hitbox
 var _hitbox_shape: CircleShape2D
 var _lunge_trail: Line2D
+var _signature_ability: EnemyAbilityController
 
 var facing: int = 1:
 	set(value):
@@ -102,6 +104,18 @@ func _ready() -> void:
 		add_to_group("enemies")
 	else:
 		health_bar.visible = false
+	if resolved_element != Elements.NONE:
+		_signature_ability = EnemyAbilityController.new()
+		var slam := EnemyAbilityData.signature_for(
+			resolved_element,
+			EnemyAbilityData.Role.HEAVY_MELEE,
+			enemy_stats.damage if enemy_stats != null else 15.0,
+			enemy_stats.knockback_strength if enemy_stats != null else 180.0,
+			enemy_stats.aggro_range if enemy_stats != null else 108.0
+		)
+		slam.telegraph_duration = enemy_stats.special_telegraph_duration if enemy_stats != null else 0.9
+		_signature_ability.ability = slam
+		add_child(_signature_ability)
 
 	_hitbox = Hitbox.new()
 	_hitbox.monitoring = false
@@ -142,6 +156,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
+	if _signature_ability != null:
+		_signature_ability.update(delta, null, _is_dead or elemental.is_disabled())
 
 	if elemental.is_disabled():
 		if _state == State.WINDUP or _state == State.SWING:
@@ -171,7 +187,7 @@ func _physics_process(delta: float) -> void:
 			var dist := global_position.distance_to(player.global_position)
 			if dist <= enemy_stats.attack_range:
 				if _cooldown_timer <= 0.0:
-					_start_windup()
+					_start_windup(player)
 				else:
 					velocity.x = 0.0
 					_state = State.COOLDOWN
@@ -185,8 +201,11 @@ func _physics_process(delta: float) -> void:
 				_start_swing()
 		State.SWING:
 			_state_timer -= delta
-			var lunge := charged_lunge_speed if _current_is_charged else normal_lunge_speed
-			velocity.x = _attack_direction * lunge * elemental.get_speed_multiplier()
+			if _is_elemental_slam:
+				velocity.x = 0.0
+			else:
+				var lunge := charged_lunge_speed if _current_is_charged else normal_lunge_speed
+				velocity.x = _attack_direction * lunge * elemental.get_speed_multiplier()
 			if _current_is_charged and _lunge_trail != null and _lunge_trail.visible:
 				_lunge_trail.add_point(global_position)
 				if _lunge_trail.get_point_count() > 10:
@@ -227,10 +246,15 @@ func _can_see_player(player: Node2D) -> bool:
 	return not SteamCloud.blocks_vision(global_position, player.global_position)
 
 
-func _start_windup() -> void:
+func _start_windup(player: Node2D = null) -> void:
 	_attack_count += 1
 	var every := maxi(1, enemy_stats.special_attack_every)
 	_current_is_charged = (_attack_count % every) == 0
+	_is_elemental_slam = (
+		_current_is_charged
+		and _signature_ability != null
+		and _signature_ability.try_start(player)
+	)
 	_attack_direction = float(facing)
 	_state = State.WINDUP
 	_state_timer = enemy_stats.special_telegraph_duration if _current_is_charged else enemy_stats.telegraph_duration
@@ -243,6 +267,11 @@ func _start_windup() -> void:
 
 func _start_swing() -> void:
 	_state = State.SWING
+	if _is_elemental_slam:
+		_state_timer = maxf(_signature_ability.ability.active_duration, 0.1)
+		velocity.x = 0.0
+		ScreenShake.shake(4.5, 0.16)
+		return
 	_state_timer = maxf(enemy_stats.active_window, 0.1)
 
 	var reach := normal_reach * (charged_reach_mult if _current_is_charged else 1.0)
@@ -275,6 +304,7 @@ func _start_swing() -> void:
 func _end_swing() -> void:
 	if _hitbox != null:
 		_hitbox.disable()
+	_is_elemental_slam = false
 	if _lunge_trail != null:
 		_lunge_trail.visible = false
 		_lunge_trail.clear_points()
@@ -286,6 +316,9 @@ func _end_swing() -> void:
 func interrupt_attack() -> void:
 	if _hitbox != null:
 		_hitbox.disable()
+	if _signature_ability != null:
+		_signature_ability.cancel()
+	_is_elemental_slam = false
 	if _lunge_trail != null:
 		_lunge_trail.visible = false
 		_lunge_trail.clear_points()

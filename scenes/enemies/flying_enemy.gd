@@ -3,7 +3,7 @@ extends CharacterBody2D
 
 @export var max_health: float = 10.0
 @export var float_speed: float = 40.0
-@export var aggro_range: float = 180.0
+@export var aggro_range: float = 216.0
 @export var attack_range: float = 120.0
 @export var attack_cooldown: float = 2.0
 @export var telegraph_duration: float = 0.5
@@ -30,6 +30,7 @@ var _current_health: float = 0.0
 var _is_dead: bool = false
 var _cooldown_timer: float = 0.0
 var _is_telegraphing: bool = false
+var _signature_ability: EnemyAbilityController
 var _base_color: Color
 var _is_flashing: bool = false
 const DamagePopup = preload("res://scripts/ui/damage_number.gd")
@@ -57,6 +58,16 @@ func _ready() -> void:
 	_current_health = max_health
 	health_bar.value = 100.0
 	add_to_group("enemies")
+	if starting_element != Elements.NONE:
+		_signature_ability = EnemyAbilityController.new()
+		_signature_ability.ability = EnemyAbilityData.signature_for(
+			starting_element,
+			EnemyAbilityData.Role.MOBILE_RANGED,
+			damage,
+			70.0,
+			minf(aggro_range, attack_range)
+		)
+		add_child(_signature_ability)
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -70,6 +81,12 @@ func _physics_process(delta: float) -> void:
 		visual.set_tint(_resting_color())
 		
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
+	if _signature_ability != null:
+		_signature_ability.update(delta, null, _is_dead or elemental.is_disabled())
+		if _signature_ability.is_busy():
+			velocity = Vector2.ZERO
+			move_and_slide()
+			return
 	
 	if elemental.is_disabled() or _is_telegraphing:
 		velocity = Vector2.ZERO
@@ -100,6 +117,9 @@ func _physics_process(delta: float) -> void:
 			# If off cooldown and roughly in position, stop and shoot
 			if _cooldown_timer <= 0.0 and dist_to_hover < 40.0:
 				velocity = velocity.move_toward(Vector2.ZERO, float_speed * delta * 10.0)
+				if _signature_ability != null and _signature_ability.try_start(player):
+					move_and_slide()
+					return
 				_start_attack(player)
 			elif dist_to_hover > 10.0:
 				var dir = (hover_target - global_position).normalized()
@@ -192,6 +212,8 @@ func _apply_damage(amount: float, is_perfect: bool = false) -> void:
 
 func _die() -> void:
 	_is_dead = true
+	if _signature_ability != null:
+		_signature_ability.cancel()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false

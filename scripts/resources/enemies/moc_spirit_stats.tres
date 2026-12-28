@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-aggro_range = 80.0
+aggro_range = 96.0
 attack_range = 15.0
 chase_speed = 0.0
 damage = 5.0

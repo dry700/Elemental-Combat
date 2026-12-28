@@ -5,7 +5,7 @@ Source of truth: [Design.md](docs/Design.md). Execution order and repository rul
 The moving-platform carry follow-up is documented in [plan-moving-platform-carry.md](plan-moving-platform-carry.md). The reward branch upgrade is tracked in [plan-reward-branch.md](plan-reward-branch.md).
 The Condensation favor-Kim rework is planned in [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md).
 The minimap visual follow-up is planned in [plan-minimap-visual-revamp.md](plan-minimap-visual-revamp.md).
-The enemy perception and elemental-ability follow-up is planned in [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md).
+The enemy perception and elemental-ability follow-up is tracked in [plan-enemy-ai-soft-upgrade.md](plan-enemy-ai-soft-upgrade.md).
 
 ## Phase status
 
@@ -34,6 +34,7 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 - [x] P21 — Moving Platform Carry Follow-up — physics-synchronized one-way platforms carry `CharacterBody2D` actors; reaction-object carry and collapse behavior verified.
 - [ ] P22 — Reward Branch Upgrade — Phase 0 complete; seeded reward data validation is implemented, Phase 1 persistence is next (see [plan-reward-branch.md](plan-reward-branch.md))
 - [x] P23 — Condensation Favor-Kim Rust Shell Rework — implementation and automated verification complete; in-game balance pass remains (see [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md))
+- [ ] P24 — Enemy AI Soft Upgrade — Phases 1–4 perception and elemental-ability coverage are implemented and verified; combat-path and safety/tuning checks remain (see [plan-enemy-ai-soft-upgrade.md](plan-enemy-ai-soft-upgrade.md))
 
 ## Verified current state
 
@@ -44,6 +45,10 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 - Moving-platform follow-up: `OneWayPlatform` is an `AnimatableBody2D` synchronized to physics, and `chunk_drop`'s animation uses physics callbacks. Platform carry/collapse integration tests passed; the full GUT suite passed (551/551) at completion.
 - Reward branch Phase 0: typed reward kinds/states, deterministic 50/30/10/10 outcome roll, and validation for serialized Qi/rune/claim data are implemented; the unit suite passes (259/259). Save-state integration is the next phase.
 - P23 replaces Condensation's Rank 2 Kim-favor Rusted Chunk with a timed, HP-scaled Rust Shell: +20 armor while captured, shell HP at 25% of target max HP (clamped 8–40), resistance-scaled duration (0.6–4.0s), and a bounded break burst. Shell expiry releases without a burst. Full GUT suite: 597/597; in-game balance playtest remains.
+- P24 Phase 1 widens ordinary-enemy aggro ranges by 20% without changing boss profiles or SteamCloud occlusion; boundary and stationary-enemy tests pass (6/6).
+- P24 Phase 2 adds an enemy-only ability descriptor/controller with element-tinted area tells, a target position committed at tell end, cooldowns, control-effect hooks, and interruption cleanup; focused tests pass (3/3).
+- P24 Phase 3 adds Thổ Greatsword's committed Seismic Slam and element-tuned stationary-shooter ground AoEs; targeted signature-attack and existing greatsword tests pass.
+- P24 Phase 4 gives every elemental variant in the active spawn tables a matching role-based signature ability through shared area/projectile templates; neutral variants remain unchanged and the roster-coverage test passes.
 - Shop contains `ShopStation` (F interaction opens card menu), 30% max HP Restore option (`20 + 10 * uses`, no-op/free at full HP), a free baseline weapon rune, and two distinct priced weapon stalls (Light: 35, Medium: 45, Heavy: 55 Qi).
 - Refresh Shop fee is removed; continuous multi-purchases are supported in a single shop visit.
 - Loop persistence and scaling: `RunManager` tracks loops (`loop`); winning runs carry Qi, upgrades, held weapons, and equipped runes (`pending_weapon_rune`, `pending_secondary_weapon_rune`); enemy and boss HP and damage scale by `1.0 + 0.25 * (loop - 1)` via `EnemySpawnPoint.spawn()`; death resets to loop 1.
@@ -89,7 +94,7 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 - P22 — Reward Branch Upgrade: Phase 0 is complete; continue with Phase 1 in [plan-reward-branch.md](plan-reward-branch.md).
 - P23 — Condensation Favor-Kim Rust Shell Rework: implementation and automated tests are complete; manual balance playtest remains in [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md).
 - Minimap Visual Revamp: implementation and automated verification are complete; rendered contrast check remains (see [plan-minimap-visual-revamp.md](plan-minimap-visual-revamp.md)).
-- Enemy AI Soft Upgrade: plan complete; wider aggro and role-specific elemental abilities are not implemented (see [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md)).
+- Enemy AI Soft Upgrade: Phases 1–4 are verified; combat-path coverage, visibility safeguards, and final tuning remain (see [plan-enemy-ai-soft-upgrade.md](plan-enemy-ai-soft-upgrade.md)).
 
 - P16 — Skills Rework: design and add the 2 new actives (Mộc/Kim); loadout passive column is implemented. Balance playtest remains.
 - P15 — Boss Overhaul: Thổ Ngưu automated build order complete; interactive pass for attack timing, jumpability, and wave/support spacing remains.
