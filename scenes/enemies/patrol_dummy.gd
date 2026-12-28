@@ -1,5 +1,7 @@
 class_name PatrolDummy
 extends CharacterBody2D
+
+signal defeated
 ## Moving test target — same reaction handling as TestDummy, plus actual
 ## movement, now doubling as a chasing melee enemy (A.6) when enemy_stats
 ## is assigned. Patrols normally until the player enters aggro_range, at
@@ -147,6 +149,9 @@ func _resting_color() -> Color:
 		return DISABLED_TINT
 	if elemental.is_slowed():
 		return SLOWED_TINT
+	var elem := elemental.innate_element if elemental != null else starting_element
+	if elem != Elements.NONE and ElementIndicator.ELEMENT_COLOR.has(elem):
+		return _base_color.lerp(ElementIndicator.ELEMENT_COLOR[elem], 0.32)
 	return _base_color
 
 
@@ -193,7 +198,10 @@ const DEATH_TINT: Color = Color(0.3, 0.3, 0.3)
 const DEATH_FADE_DELAY: float = 0.3
 
 func _die() -> void:
+	if _is_dead:
+		return
 	_is_dead = true
+	defeated.emit()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false

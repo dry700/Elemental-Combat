@@ -12,6 +12,14 @@ Give the reward branch three clear outcomes:
 
 The room's outcome and loot must remain the same after save/resume or leaving and returning to the room. Rewards must not be granted twice.
 
+## Implementation status
+
+- [x] Phase 0 - reward outcome/state enums, seeded outcome roll, and payload validation are implemented. Unit suite passes (259 tests).
+- [x] Phase 1 - roll and persist branch outcomes.
+- [x] Phase 2 - cache tiers, opening chest, and claim persistence implemented; full GUT suite passes (558 tests).
+- [x] Phase 3 - seeded mini-boss/swarm encounters and defeat-gated final cache implemented; full GUT suite passes (562 tests).
+- [ ] Phase 4 - final reward balance and manual verification remain.
+
 ## Decisions and starting balance
 
 - **Equipment:** Reuse the current `RunePickup` and weapon-target `RuneData`; do not add weapons, skills, passive slots, or a new inventory.
@@ -61,7 +69,7 @@ Increment the map-structure schema version and continue loading version-1 saves:
 
 **Gate:** Same seed and inputs yield the same outcome and payload; old version-1 maps still load.
 
-### Phase 1 - Roll and persist branch outcomes
+### Phase 1 - Roll and persist branch outcomes [x]
 
 - Update `MapGenerator.generate()`, `to_dict()`, and `load_layout()` to store the selected reward kind, subtype, payload, and progress.
 - Keep the reward branch selection deterministic and independent of chunk scene load order.
@@ -69,7 +77,7 @@ Increment the map-structure schema version and continue loading version-1 saves:
 
 **Gate:** Save/load round-trips the outcome and payload exactly, including partially claimed rewards.
 
-### Phase 2 - Implement the two cache tiers
+### Phase 2 - Implement the two cache tiers [x]
 
 - Replace the inline decorative chest setup in `ProceduralRoomController._populate_reward_branch()` with a small reusable reward-chest component.
 - Reuse the existing F-interaction/pickup conventions; do not add a new HUD menu.
@@ -83,7 +91,7 @@ Increment the map-structure schema version and continue loading version-1 saves:
 
 **Gate:** Both tiers play the open animation once, deliver exactly their configured rewards, and resume correctly after partial collection and save/resume.
 
-### Phase 3 - Add the combat challenge outcomes
+### Phase 3 - Add the combat challenge outcomes [x]
 
 - Keep the current mini-boss rotation for the mini-boss subtype.
 - Add a small, fixed-size swarm assembled from existing enemy scenes/stats; use deterministic composition and normal loop scaling. Keep the challenge out of the regular room population budget.

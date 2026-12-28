@@ -1,5 +1,7 @@
 class_name ShielderEnemy
 extends CharacterBody2D
+
+signal defeated
 ## A killable support enemy. It shields nearby enemy allies and retreats
 ## from the player; its shield is a plain one-hit absorb with no explosion.
 
@@ -106,7 +108,10 @@ func _apply_damage(amount: float, is_perfect: bool = false) -> void:
 
 
 func _die() -> void:
+	if _is_dead:
+		return
 	_is_dead = true
+	defeated.emit()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false

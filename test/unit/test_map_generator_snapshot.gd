@@ -4,6 +4,78 @@ const CHUNK_DIR := "res://scenes/world/chunks"
 const ChunkCatalogueScript := preload("res://scripts/world/map_gen/chunk_catalogue.gd")
 const ProceduralRoomScript := preload("res://scripts/world/map_gen/procedural_room_controller.gd")
 
+
+func test_reward_kind_roll_is_seeded_and_respects_the_distribution() -> void:
+	var counts := [0, 0, 0, 0]
+	for seed_value in range(2000):
+		var first_rng := RandomNumberGenerator.new()
+		first_rng.seed = seed_value
+		var second_rng := RandomNumberGenerator.new()
+		second_rng.seed = seed_value
+		var kind := MapGenerator.roll_reward_kind(first_rng)
+
+		assert_eq(kind, MapGenerator.roll_reward_kind(second_rng), "seed %d should repeat the same reward kind" % seed_value)
+		assert_true(kind >= 0 and kind < counts.size())
+		counts[kind] += 1
+		assert_true(MapGenerator.is_valid_reward_kind(MapGenerator.reward_kind_name(kind)))
+
+	assert_true(counts[MapGenerator.RewardKind.SMALL_CACHE] >= 850)
+	assert_true(counts[MapGenerator.RewardKind.SMALL_CACHE] <= 1150)
+	assert_true(counts[MapGenerator.RewardKind.BIG_CACHE] >= 450)
+	assert_true(counts[MapGenerator.RewardKind.BIG_CACHE] <= 750)
+	assert_true(counts[MapGenerator.RewardKind.MINI_BOSS] >= 125)
+	assert_true(counts[MapGenerator.RewardKind.MINI_BOSS] <= 275)
+	assert_true(counts[MapGenerator.RewardKind.SWARM] >= 125)
+	assert_true(counts[MapGenerator.RewardKind.SWARM] <= 275)
+
+
+func test_reward_kind_and_state_validators_reject_unknown_values() -> void:
+	for kind in MapGenerator.REWARD_KIND_NAMES:
+		assert_true(MapGenerator.is_valid_reward_kind(kind))
+	for state in MapGenerator.REWARD_STATE_NAMES:
+		assert_true(MapGenerator.is_valid_reward_state(state))
+
+	assert_false(MapGenerator.is_valid_reward_kind("chest"))
+	assert_false(MapGenerator.is_valid_reward_kind(3))
+	assert_false(MapGenerator.is_valid_reward_state("claimed"))
+	assert_false(MapGenerator.is_valid_reward_state(null))
+
+
+func test_reward_payload_validator_checks_runes_and_claim_flags() -> void:
+	var valid := _valid_reward_payload()
+	assert_true(MapGenerator.is_valid_reward_payload(valid))
+
+	var negative_qi := valid.duplicate(true)
+	negative_qi["qi_amount"] = -1.0
+	assert_false(MapGenerator.is_valid_reward_payload(negative_qi))
+
+	var malformed_rune := valid.duplicate(true)
+	malformed_rune["runes"][0]["rune"]["target"] = 10
+	assert_false(MapGenerator.is_valid_reward_payload(malformed_rune))
+
+	var unknown_claim := valid.duplicate(true)
+	unknown_claim["claimed_rune_ids"] = ["missing"]
+	assert_false(MapGenerator.is_valid_reward_payload(unknown_claim))
+
+	var duplicate_claim := valid.duplicate(true)
+	duplicate_claim["claimed_rune_ids"] = ["rune_0", "rune_0"]
+	assert_false(MapGenerator.is_valid_reward_payload(duplicate_claim))
+
+	var invalid_claim_flag := valid.duplicate(true)
+	invalid_claim_flag["qi_claimed"] = 1
+	assert_false(MapGenerator.is_valid_reward_payload(invalid_claim_flag))
+
+
+func _valid_reward_payload() -> Dictionary:
+	var rune := RuneData.new(Elements.HOA, RuneData.Target.WEAPON)
+	return {
+		"qi_amount": 15.0,
+		"runes": [{"id": "rune_0", "rune": rune.to_dict()}],
+		"qi_claimed": false,
+		"claimed_rune_ids": [],
+	}
+
+
 func test_snapshot_restores_grid_markers_and_exact_chunk_choices() -> void:
 	var original := MapGenerator.new(4, 3)
 	original.load_pool_from_dir(CHUNK_DIR)
@@ -297,13 +369,17 @@ func test_generator_places_one_dead_end_reward_and_round_trips_snapshot() -> voi
 		assert_true(mask != 0 and (mask & (mask - 1)) == 0, "reward branch must be a single-bit dead end")
 		assert_ne(generator.chunk_paths.get(generator.reward_cell, ""), "", "reward branch should use an authored dead-end chunk")
 		assert_true(_is_reachable(generator.start_cell, generator.grid, generator.reward_cell), "reward branch must remain reachable from the start")
-		assert_true(generator.reward_kind == "mini_boss" or generator.reward_kind == "chest")
+		assert_true(MapGenerator.is_valid_reward_kind(generator.reward_kind))
+		assert_true(MapGenerator.is_valid_reward_payload(generator.reward_payload))
 		var snapshot := generator.to_dict()
 		var restored := MapGenerator.new(4, 3)
 		restored.load_pool_from_dir(CHUNK_DIR)
 		assert_true(restored.load_layout(snapshot), "snapshot should round trip with the shop cell")
 		assert_eq(restored.reward_cell, generator.reward_cell)
 		assert_eq(restored.reward_kind, generator.reward_kind)
+		assert_eq(restored.reward_seed, generator.reward_seed)
+		assert_eq(restored.reward_payload, generator.reward_payload)
+		assert_eq(restored.reward_state, generator.reward_state)
 		assert_eq(restored.to_dict(), snapshot)
 		generated_map.free()
 

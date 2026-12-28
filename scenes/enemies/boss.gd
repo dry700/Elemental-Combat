@@ -430,8 +430,12 @@ func get_passive_time_remaining() -> float:
 	return maxf(_passive_timer, 0.0)
 
 
+const AttackSignalPopup = preload("res://scripts/ui/attack_signal.gd")
 func set_attack_telegraph(active: bool) -> void:
+	var was_active := _special_attack_telegraphing
 	_special_attack_telegraphing = active
+	if active and not was_active:
+		AttackSignalPopup.spawn(self, Vector2(0.0, -34.0), 0.45, true)
 	if visual != null and not _is_flashing:
 		visual.set_tint(_resting_color())
 

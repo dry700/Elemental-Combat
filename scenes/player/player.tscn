@@ -258,7 +258,7 @@ shape = SubResource("RectangleShape2D_body")
 
 [node name="WeaponSprite" type="Sprite2D" parent="Visuals/Hitbox" unique_id=248452675]
 centered = false
-offset = Vector2(-1, -1)
+offset = Vector2(0, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Visuals" unique_id=1075489074]
 libraries/ = SubResource("AnimationLibrary_75vfm")

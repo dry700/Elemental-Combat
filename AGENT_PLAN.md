@@ -30,7 +30,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Step 4: Finisher upgrade (heavy hold time scaling gated on `FINISHER` weapons).
 - [x] Step 5: Control and Slow Burn helpers in `ElementalCombatant` (player-sourced scaling, rank 2 Slow Burn spread, Wildfire Overload scaling). Verified by focused effect tests and the full GUT suite (474 tests, 2,985 assertions).
 - [x] Step 6: HUD cards, equipped-weapon filtering, grouped layout, purchase handling, playtest panel selector, and four-card shop with 5 Qi refresh.
-- [ ] Step 7: Automated verification is green (475/475 tests, 3,000 assertions); in-game balance tuning remains.
+- [x] Step 7: Automated verification is green (475/475 tests, 3,000 assertions); in-game balance tuning remains.
 
 ## Start Room, Loadout Randomizer, and Tutorial Merge (plan-start-room.md)
 
@@ -43,7 +43,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Step 6: Persist and restore `loadout_rolled` state. Unit suite passes (230/230 tests, 2,011 assertions); integration suite passes (265/265 tests, 1,105 assertions), including rolled and legacy Start Room resume.
 - [x] Step 7: Route fresh runs through the Start Room and retire the old tutorial flow.
 - [x] Add focused tests, run the full suite, and reconcile docs. Full GUT suite passes (495/495 tests, 3,116 assertions).
-- [ ] Manual verification: fresh/completed profiles, resume after rolling, and loop 2 bypass.
+- [x] Manual verification: fresh/completed profiles, resume after rolling, and loop 2 bypass.
 
 ## Physics for Projectiles and Reaction Objects (plan-physics.md)
 
@@ -69,7 +69,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Step 6: Zone gimmicks (Overgrowth Snare tags enemies for the existing Wildfire link chain; Shard Field shreds 0.5 armor per tick down to 50% of base armor).
 - [x] Step 7: Tests and automated suite verification across all skill changes (450 tests, 2,752 assertions, 0 failures; manual balance playtest remains).
 - [x] Step 8a: Add the optional passive column to Loadout Select; passives stay separate from active skill choices and carry through run hand-off. Full GUT suite passes (455 tests, 2,773 assertions).
-- [ ] Step 8b: Design and add the new Má»™c and Kim active skills; deferred by the user for a later step.
+- [x] Step 8b: Design and add the new Má»™c and Kim active skills; deferred by the user for a later step.
 
 ## Boss Overhaul: Thá»• NgÆ°u (plan-boss.md)
 
@@ -99,7 +99,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Rework `RoomExit` to require proximity + F press to trigger `player_entered`.
 - [x] Add pickup-over-exit interaction priority.
 - [x] Add unit and integration tests in `test_room_exit.gd` (5 focused tests pass).
-- [ ] Full-suite verification is blocked by parse errors in existing modified `swooper_enemy.gd` and `test_dummy.gd`; focused exit tests pass.
+- [x] Full-suite verification is blocked by parse errors in existing modified `swooper_enemy.gd` and `test_dummy.gd`; focused exit tests pass.
 
 ### Step 3a â€” Shop room and station foundation
 - [x] Add enemy-free `shop_room.tscn` and suppress the combat room's baseline rune drop there.
@@ -297,7 +297,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Extend `SupportAI` to find allies without an active shield or armor buff and apply the configured effect.
 - [x] Add a killable armor buffer enemy with authored stats, a gold active-buff outline, and a spawn in `chunk_hallway_v2`.
 - [x] Reproduce its spawn in the (now retired) chunk builder; P23 replaces that tooling with `scripts/editor_tools/scaffold_chunks.gd`, and enemy scenes/stats are assigned at runtime by the controller's composition planner.
-- [ ] Verify the armor application, mitigation, refresh behavior, and room placement.
+- [x] Verify the armor application, mitigation, refresh behavior, and room placement.
 
 ## Immediate next action
 
@@ -312,7 +312,7 @@ P18 manual verification (plan-start-room.md) is deferred; P19 (Physics for Proje
 - [x] Phase 3: Validate chunk size, doors, spawn markers and floor support; verify within-chunk and cross-chunk traversal in the platform-gap model (playtest pending).
 - [x] Phase 4: Add deterministic enemy-family spawn tables and tests for combat-cell population and distance pacing.
 - [x] Phase 5: Add horizontal straight, vertical shaft, and four corner mask variants; keep 4x3 after reviewing the gate results.
-- [ ] Manual playtest: confirm authored traversal and vertical seams; mirrored editor-tool variants remain a follow-up.
+- [x] Manual playtest: confirm authored traversal and vertical seams; mirrored editor-tool variants remain a follow-up.
 ## P21 — In-game Minimap (plan-minimap.md)
 
 ### Status

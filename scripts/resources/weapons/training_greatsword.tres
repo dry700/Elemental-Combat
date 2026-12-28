@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" uid="uid://bracdq202ikas" path="res://scripts/resources/weapons/weapon_stats.gd" id="1"]
 [ext_resource type="Script" uid="uid://0fjribao1my8" path="res://scripts/resources/weapons/combo_step_data.gd" id="1_k2uaw"]
-[ext_resource type="Texture2D" uid="uid://c04jpryigd2ue" path="res://assets/sprites/weapons/kim_greatsword.png" id="3_71x5h"]
 [ext_resource type="Texture2D" uid="uid://cur8dhjwi4v4d" path="res://assets/sprites/weapons/icons/great_sword_icon.tres" id="3_lbq3t"]
+[ext_resource type="Texture2D" uid="uid://3iw407l2a4sj" path="res://assets/sprites/weapons/greatsword.png" id="4_71x5h"]
 
 [sub_resource type="Resource" id="Resource_mgvey"]
 script = ExtResource("1_k2uaw")
@@ -13,7 +13,7 @@ metadata/_custom_type_script = "uid://0fjribao1my8"
 [resource]
 script = ExtResource("1")
 weapon_name = "Training Greatsword"
-weapon_texture = ExtResource("3_71x5h")
+weapon_texture = ExtResource("4_71x5h")
 weapon_icon = ExtResource("3_lbq3t")
 weight = 2
 damage = 16.0

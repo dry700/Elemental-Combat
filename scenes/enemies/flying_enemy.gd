@@ -18,6 +18,7 @@ const SLOWED_TINT: Color = Color(0.55, 0.75, 1.0)
 const DISABLED_TINT: Color = Color(1.0, 0.55, 0.25)
 const TELEGRAPH_TINT: Color = Color(1.0, 0.9, 0.3)
 const DEATH_TINT: Color = Color(0.3, 0.3, 0.3)
+const RUNE_DROP_CHANCE: float = 0.35
 
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var visual_polygon: Polygon2D = $PlaceholderVisual
@@ -32,6 +33,7 @@ var _is_telegraphing: bool = false
 var _base_color: Color
 var _is_flashing: bool = false
 const DamagePopup = preload("res://scripts/ui/damage_number.gd")
+const AttackSignalPopup = preload("res://scripts/ui/attack_signal.gd")
 var facing: int = 1:
 	set(value):
 		var new_val := 1 if value >= 0 else -1
@@ -113,6 +115,7 @@ func _physics_process(delta: float) -> void:
 
 func _start_attack(player: Node2D) -> void:
 	_is_telegraphing = true
+	AttackSignalPopup.spawn(self, Vector2(0.0, -26.0), telegraph_duration)
 	await get_tree().create_timer(telegraph_duration).timeout
 	if _is_dead or elemental.is_disabled():
 		_is_telegraphing = false
@@ -122,6 +125,10 @@ func _start_attack(player: Node2D) -> void:
 		var raw_dir_x = player.global_position.x - global_position.x
 		var dir = Vector2.RIGHT if raw_dir_x >= 0 else Vector2.LEFT
 		_shoot(dir)
+		if starting_element == Elements.THUY and RunManager != null and RunManager.loop >= 2:
+			await get_tree().create_timer(0.14).timeout
+			if not _is_dead and not elemental.is_disabled():
+				_shoot(dir)
 		
 	_is_telegraphing = false
 	_cooldown_timer = attack_cooldown
@@ -145,6 +152,8 @@ func _resting_color() -> Color:
 		return DISABLED_TINT
 	if elemental.is_slowed():
 		return SLOWED_TINT
+	if starting_element != Elements.NONE and ElementIndicator.ELEMENT_COLOR.has(starting_element):
+		return _base_color.lerp(ElementIndicator.ELEMENT_COLOR[starting_element], 0.32)
 	return _base_color
 
 func get_health_ratio() -> float:
@@ -188,10 +197,11 @@ func _die() -> void:
 	health_bar.visible = false
 	QiOrb.spawn_burst(get_parent(), global_position, qi_reward)
 	if starting_element != Elements.NONE:
-		var rune := RunePickup.new()
-		rune.set_rune(RuneRoller.default().roll(RunePickup.roll_spirit_element(starting_element), RuneData.Target.WEAPON))
-		rune.global_position = global_position
-		get_parent().add_child.call_deferred(rune)
+		if randf() < RUNE_DROP_CHANCE:
+			var rune := RunePickup.new()
+			rune.set_rune(RuneRoller.default().roll(RunePickup.roll_spirit_element(starting_element), RuneData.Target.WEAPON))
+			rune.global_position = global_position
+			get_parent().add_child.call_deferred(rune)
 		SkillPickup.spawn_drop(get_parent(), global_position, starting_element, 0.08)
 	await get_tree().create_timer(0.3).timeout
 	queue_free()

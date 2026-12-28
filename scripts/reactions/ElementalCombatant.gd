@@ -3,6 +3,8 @@ extends Node2D
 const WildfireOverloadBurstScript = preload("res://scripts/reactions/wildfire_overload_burst.gd")
 const ShieldEllipseVFXScript = preload("res://scripts/reactions/shield_ellipse_vfx.gd")
 const ArmorBuffVFXScript = preload("res://scripts/reactions/armor_buff_vfx.gd")
+const RustShellEffectScript = preload("res://scripts/reactions/rust_shell_effect.gd")
+const RustShellVisualScript = preload("res://scripts/reactions/rust_shell_visual.gd")
 ## Composed component — NOT a base class. Player is a CharacterBody2D and
 ## TestDummy is a StaticBody2D (PatrolDummy is CharacterBody2D too, but
 ## the split already rules out a single shared ancestor), so inheritance
@@ -115,6 +117,7 @@ var cc_resistance = preload("res://scripts/reactions/cc_resistance.gd").new()
 var wildfire_overload := preload("res://scripts/reactions/wildfire_overload.gd").new()
 var shield := ShieldEffect.new()
 var sweep_buff := SweepBuffEffect.new()
+var rust_shell: RustShellEffect = RustShellEffectScript.new()
 
 var _element_indicator: ElementIndicator
 var _dot_indicator: DotIndicator
@@ -127,6 +130,7 @@ var _shield_explosion_bystander: ElementalCombatant
 var _shield_explosion_attacker: Node
 var _shield_ellipse_vfx: Node2D
 var _armor_buff_vfx: Node2D
+var _rust_shell_visual: RustShellVisual
 
 
 func _ready() -> void:
@@ -146,6 +150,10 @@ func _ready() -> void:
 	reaction_triggered.connect(_on_reaction_triggered)
 	shield.broken.connect(_on_shield_broken)
 	shield.expired.connect(_on_shield_expired)
+	bonus_damage_dealt.connect(_on_bonus_damage_dealt_to_rust_shell)
+	rust_shell.changed.connect(_update_rust_shell_visual)
+	rust_shell.broken.connect(_on_rust_shell_broken)
+	rust_shell.expired.connect(_on_rust_shell_expired)
 	_shield_ellipse_vfx = ShieldEllipseVFXScript.new()
 	_shield_ellipse_vfx.name = "ShieldEllipseVFX"
 	add_child(_shield_ellipse_vfx)
@@ -244,6 +252,7 @@ func tick(delta: float) -> float:
 	status.tick(delta)
 	slow_effect.tick(delta)
 	disable_effect.tick(delta)
+	rust_shell.tick(delta)
 	armor_buff.tick(delta)
 	cc_resistance.tick(delta)
 	wildfire_overload.tick(delta)
@@ -276,12 +285,17 @@ func _update_debug_readout() -> void:
 		lines.append("Slow: %.1fs" % slow_effect.get_remaining_duration())
 	if dot_effect.active:
 		lines.append("DoT: %.1fs" % dot_effect.get_remaining_duration())
+	if rust_shell.active:
+		lines.append("Rust: %.1fs %.0f HP" % [
+			rust_shell.get_remaining_duration(),
+			rust_shell.shell_health
+		])
 	_debug_label.text = "\n".join(lines)
 	_debug_label.visible = not lines.is_empty()
 
 
 func is_disabled() -> bool:
-	return disable_effect.is_active()
+	return disable_effect.is_active() or rust_shell.active
 
 
 ## Shared one-hit shield gate for player and enemy hurtbox callbacks. An
@@ -299,8 +313,65 @@ func get_speed_multiplier() -> float:
 
 
 func mitigate_damage(raw_damage: float, passive_armor_bonus: float = 0.0) -> float:
-	var effective_armor := armor + armor_buff.get_bonus_armor() + passive_armor_bonus
+	var effective_armor := armor + armor_buff.get_bonus_armor() + rust_shell.get_bonus_armor() + passive_armor_bonus
 	return raw_damage * (100.0 / (100.0 + effective_armor))
+
+
+func apply_rust_shell(source: Node, owner_max_health: float, control_multiplier: float) -> bool:
+	if get_parent() is Player:
+		return false
+	var duration_multiplier := control_multiplier
+	if _is_player_source(source):
+		duration_multiplier *= _player_control_multiplier(source)
+	var duration := RustShellEffectScript.calculate_duration(owner_max_health, duration_multiplier)
+	if duration <= 0.0:
+		return false
+	return rust_shell.apply(owner_max_health, duration, source, get_parent())
+
+
+func damage_rust_shell(amount: float, source: Node = null) -> void:
+	rust_shell.damage(amount, source)
+
+
+func _on_bonus_damage_dealt_to_rust_shell(amount: float) -> void:
+	if rust_shell.active:
+		call_deferred("_damage_rust_shell_from_bonus", amount)
+
+
+func _damage_rust_shell_from_bonus(amount: float) -> void:
+	damage_rust_shell(amount)
+
+
+func _update_rust_shell_visual() -> void:
+	if not rust_shell.active or not is_instance_valid(get_parent()):
+		return
+	if _rust_shell_visual == null or not is_instance_valid(_rust_shell_visual):
+		_rust_shell_visual = RustShellVisualScript.new()
+		_rust_shell_visual.name = "RustShellVisual"
+		_rust_shell_visual.position = Vector2(0.0, -1.0)
+		get_parent().add_child(_rust_shell_visual)
+	_rust_shell_visual.set_health_ratio(rust_shell.get_health_ratio())
+	_rust_shell_visual.set_duration_ratio(rust_shell.get_duration_ratio())
+
+
+func _on_rust_shell_broken(burst_damage: float, _source: Node) -> void:
+	_release_rust_shell_visual(true)
+	if burst_damage > 0.0:
+		bonus_damage_dealt.emit(burst_damage)
+	if not disable_effect.is_active():
+		disabled_expired.emit()
+
+
+func _on_rust_shell_expired() -> void:
+	_release_rust_shell_visual(false)
+	if not disable_effect.is_active():
+		disabled_expired.emit()
+
+
+func _release_rust_shell_visual(broken: bool) -> void:
+	if _rust_shell_visual != null and is_instance_valid(_rust_shell_visual):
+		_rust_shell_visual.release(broken)
+	_rust_shell_visual = null
 
 
 func shred_armor_to_floor(amount: float, floor_ratio: float) -> void:
@@ -340,11 +411,12 @@ func apply_control(duration: float, floor_duration: float = 0.0, attacker: Node 
 	disable_effect.apply(resisted_duration * playstyle_multiplier, resisted_floor * playstyle_multiplier)
 
 
-func apply_control_slow(speed_multiplier: float, duration: float, attacker: Node = null) -> void:
+func apply_control_slow(speed_multiplier: float, duration: float, attacker: Node = null) -> float:
 	var multiplier := cc_resistance.consume_and_get_multiplier()
 	if multiplier <= 0.0:
-		return
+		return 0.0
 	slow_effect.apply(speed_multiplier, duration * multiplier * _player_control_multiplier(attacker))
+	return multiplier
 
 
 func _is_player_source(attacker: Node) -> bool:
@@ -561,17 +633,18 @@ func handle_hit(hit_data: HitData, bypass_icd: bool = false) -> void:
 				# 5s decay (A.2). Tier 2 scales both numbers, same effect
 				# only — Sinh only ever has two tiers, no Thừa/Vũ equivalent.
 				status.apply(generated, hit_data.charge, ElementalStatus.DECAY_SECONDS * (1.6 if sinh_tier2 else 1.3))
-				apply_control_slow(0.5 if sinh_tier2 else 0.7, 3.5 if sinh_tier2 else 2.5, hit_data.source)
+				var control_multiplier := apply_control_slow(
+					0.5 if sinh_tier2 else 0.7,
+					3.5 if sinh_tier2 else 2.5,
+					hit_data.source
+				)
 				# §4.8 Rank 2 — Tidal Wave (favor generated/Thủy): AoE burst at
 				# the reaction point: 10 damage + Condensation's Tier 2 slow to
 				# every combatant within 65px, bystander-excluded (§4.4).
 				if favored == generated:
 					_apply_condensation_tidal_wave(hit_data.source)
-				elif favored != &"":
-					# Rusted Chunk (favor-Kim) — §4.8.5.
-					var RustedChunkScript := load("res://scripts/reactions/rusted_chunk.gd")
-					if RustedChunkScript:
-						RustedChunkScript.spawn(RunManager.get_room_effect_parent(get_parent()), self, hit_data)
+				elif favored == Elements.KIM and _is_player_source(hit_data.source):
+					_apply_condensation_rust_shell(hit_data.source, control_multiplier)
 			elif Elements.pair_is(result.reaction_pair, Elements.THUY, Elements.MOC):
 				# Overgrowth: roots ENEMIES (plural, A.2's own wording) in
 				# place around wherever this triggered, with a DoT for as
@@ -779,6 +852,25 @@ func _apply_condensation_tidal_wave(attacker: Node) -> void:
 		if global_position.distance_to(other.global_position) <= TIDAL_WAVE_RADIUS:
 			other.bonus_damage_dealt.emit(TIDAL_WAVE_DAMAGE)
 			other.apply_control_slow(0.5, 3.5, attacker)
+
+
+func _apply_condensation_rust_shell(attacker: Node, control_multiplier: float) -> void:
+	var owner_node := get_parent()
+	if owner_node == null:
+		push_error("ElementalCombatant._apply_condensation_rust_shell: target has no owner")
+		return
+	var owner_max_health := 0.0
+	if "max_health" in owner_node:
+		owner_max_health = float(owner_node.get("max_health"))
+	var stats := owner_node.get("enemy_stats") as EnemyStats if "enemy_stats" in owner_node else null
+	if stats == null and "boss_stats" in owner_node:
+		stats = owner_node.get("boss_stats") as EnemyStats
+	if owner_max_health <= 0.0 and stats != null:
+		owner_max_health = stats.max_health
+	if owner_max_health <= 0.0:
+		push_error("ElementalCombatant._apply_condensation_rust_shell: target max health is unavailable")
+		return
+	apply_rust_shell(attacker, owner_max_health, control_multiplier)
 
 
 ## Overgrowth's AoE spread (A.2: "roots enemies in place" / "tags rooted

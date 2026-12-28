@@ -1,5 +1,7 @@
 class_name TestDummy
 extends StaticBody2D
+
+signal defeated
 ## Sprint 2 elemental reaction test target, now doubling as a stationary
 ## "turret" enemy (A.6) when enemy_stats is assigned. Static (StaticBody2D),
 ## so it can never chase — combat_ai.can_chase is forced false and it
@@ -103,6 +105,9 @@ func _resting_color() -> Color:
 		return DISABLED_TINT
 	if elemental.is_slowed():
 		return SLOWED_TINT
+	var elem := elemental.innate_element if elemental != null else starting_element
+	if elem != Elements.NONE and ElementIndicator.ELEMENT_COLOR.has(elem):
+		return _base_color.lerp(ElementIndicator.ELEMENT_COLOR[elem], 0.32)
 	return _base_color
 
 
@@ -150,7 +155,10 @@ const DEATH_TINT: Color = Color(0.3, 0.3, 0.3)
 const DEATH_FADE_DELAY: float = 0.3
 
 func _die() -> void:
+	if _is_dead:
+		return
 	_is_dead = true
+	defeated.emit()
 	hurtbox.invulnerable = true  ## Existing flag on Hurtbox — no new mechanism needed.
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false

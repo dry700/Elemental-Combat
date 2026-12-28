@@ -100,6 +100,7 @@ var _boss: Boss
 var _active_weapon_pickup: WeaponPickup = null
 var _active_skill_pickup: SkillPickup = null
 var _active_rune_pickup: Node = null
+var _active_reward_chest: RewardChest = null
 var _active_shop_station = null
 var _active_loadout_station = null
 var _active_room_exit: RoomExit = null
@@ -749,6 +750,11 @@ func _refresh_active_pickups() -> void:
 		if node.get("_player_in_range") != null:
 			_active_rune_pickup = node
 			break
+	_active_reward_chest = null
+	for node in get_tree().get_nodes_in_group("reward_chests"):
+		if node is RewardChest and node.get("_player_in_range") != null:
+			_active_reward_chest = node as RewardChest
+			break
 	_active_shop_station = null
 	for node in get_tree().get_nodes_in_group("shop_stations"):
 		if node.get("_player_in_range") != null:
@@ -1029,6 +1035,9 @@ func _handle_pickup_overlay_input() -> void:
 		return
 	if not _overlay_active:
 		if _can_open_overlay():
+			if _active_reward_chest != null and Input.is_action_just_pressed("pickup"):
+				_active_reward_chest.open_chest()
+				return
 			var pickup = _active_weapon_pickup if _active_weapon_pickup != null else (_active_skill_pickup if _active_skill_pickup != null else _active_rune_pickup)
 			if pickup == null:
 				if _active_loadout_station != null and Input.is_action_just_pressed("pickup"):

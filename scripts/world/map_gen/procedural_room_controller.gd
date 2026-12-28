@@ -2,27 +2,48 @@ class_name ProceduralRoomController
 extends RoomController
 
 const MINI_BOSS_STATS_PATH := "res://scripts/resources/enemies/mini_boss_stats.tres"
+const REWARD_CHEST_SCENE := preload("res://scenes/world/reward_chest.tscn")
 const MINI_BOSS_ROTATION := [
 	{"scene": "res://scenes/enemies/armor_buffer_enemy.tscn"},
 	{"scene": "res://scenes/enemies/shielder_enemy.tscn"},
 	{"scene": "res://scenes/enemies/test_dummy.tscn"},
+	{"scene": "res://scenes/enemies/greatsword_enemy.tscn"},
 ]
 
 const SPAWN_TABLES := {
 	"brawler": [
 		{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
 		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/greatsword_enemy_stats.tres"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/kim_greatsword_stats.tres", "element": "kim"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/hoa_greatsword_stats.tres", "element": "hoa"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/thuy_greatsword_stats.tres", "element": "thuy"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/moc_greatsword_stats.tres", "element": "moc"},
+		{"scene": "res://scenes/enemies/greatsword_enemy.tscn", "stats": "res://scripts/resources/enemies/tho_greatsword_stats.tres", "element": "tho"},
 	],
 	"spirit": [
 		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/kim_spirit_stats.tres", "element": "kim"},
+		{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/hoa_spirit_stats.tres", "element": "hoa"},
+		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/thuy_spirit_stats.tres", "element": "thuy"},
+		{"scene": "res://scenes/enemies/test_dummy.tscn", "stats": "res://scripts/resources/enemies/moc_spirit_stats.tres", "element": "moc"},
+		{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/tho_spirit_stats.tres", "element": "tho"},
 	],
 	"flyer": [
 		{"scene": "res://scenes/enemies/flying_enemy.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/flying_enemy.tscn", "stats": "", "element": "thuy"},
+		{"scene": "res://scenes/enemies/flying_enemy.tscn", "stats": "", "element": "hoa"},
+		{"scene": "res://scenes/enemies/flying_enemy.tscn", "stats": "", "element": "moc"},
 		{"scene": "res://scenes/enemies/swooper_enemy.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/swooper_enemy.tscn", "stats": "", "element": "kim"},
+		{"scene": "res://scenes/enemies/swooper_enemy.tscn", "stats": "", "element": "hoa"},
 	],
 	"shooter": [
 		{"scene": "res://scenes/enemies/shooter_enemy.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/shooter_enemy.tscn", "stats": "", "element": "hoa"},
+		{"scene": "res://scenes/enemies/shooter_enemy.tscn", "stats": "", "element": "thuy"},
 		{"scene": "res://scenes/enemies/shooter_enemy_still.tscn", "stats": ""},
+		{"scene": "res://scenes/enemies/shooter_enemy_still.tscn", "stats": "", "element": "tho"},
+		{"scene": "res://scenes/enemies/shooter_enemy_still.tscn", "stats": "", "element": "kim"},
 	],
 	"support": [
 		{"scene": "res://scenes/enemies/shielder_enemy.tscn", "stats": "res://scripts/resources/enemies/shielder_stats.tres"},
@@ -30,11 +51,18 @@ const SPAWN_TABLES := {
 	],
 }
 
+const REWARD_SWARM_TABLE := [
+	{"scene": "res://scenes/enemies/patrol_dummy.tscn", "stats": "res://scripts/resources/enemies/neutral_brawler_stats.tres"},
+	{"scene": "res://scenes/enemies/shooter_enemy.tscn", "stats": ""},
+	{"scene": "res://scenes/enemies/shielder_enemy.tscn", "stats": "res://scripts/resources/enemies/shielder_stats.tres"},
+]
+
 var map_gen: MapGenerator
 var start_chunk: Node2D
 var finish_chunk: Node2D
 var saved_map_structure: Dictionary = {}
 var visited_cells: Dictionary = {} # Vector2i -> true; runtime-only minimap discovery state.
+var _reward_encounter_remaining := 0
 
 func _init() -> void:
 	pass
@@ -261,7 +289,7 @@ static func family_variant_count(family: String) -> int:
 
 
 func _populate_reward_branch() -> void:
-	if map_gen == null or map_gen.reward_cleared:
+	if map_gen == null or map_gen.reward_state == "complete":
 		return
 	var reward_chunk: Node2D = null
 	for child in get_children():
@@ -271,41 +299,156 @@ func _populate_reward_branch() -> void:
 	if reward_chunk == null:
 		return
 	var floor_y := MapGenerator.CHUNK_H - 32.0 - 15.0
-	if map_gen.reward_kind == "mini_boss":
-		var rotation := mini_boss_rotation_entry(map_gen.seed)
-		var spawn := EnemySpawnPoint.new()
-		spawn.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y)
-		spawn.enemy_scene = load(str(rotation["scene"])) as PackedScene
-		spawn.enemy_stats = load(MINI_BOSS_STATS_PATH) as EnemyStats
-		reward_chunk.add_child(spawn)
-		var enemy := spawn.spawn()
-		if enemy != null:
-			enemy.tree_exiting.connect(func():
-				if is_instance_valid(map_gen):
-					map_gen.reward_cleared = true
-			)
+	if map_gen.reward_state == "encounter_active" and map_gen.reward_kind in ["mini_boss", "swarm"]:
+		if map_gen.reward_kind == "mini_boss":
+			var rotation := mini_boss_rotation_entry(map_gen.seed)
+			var spawn := EnemySpawnPoint.new()
+			spawn.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y)
+			spawn.enemy_scene = load(str(rotation["scene"])) as PackedScene
+			spawn.enemy_stats = load(MINI_BOSS_STATS_PATH) as EnemyStats
+			reward_chunk.add_child(spawn)
+			var enemy := spawn.spawn()
+			_track_reward_encounter_enemy(enemy)
+		else:
+			_spawn_reward_swarm(reward_chunk, floor_y)
 		return
+	if map_gen.reward_state == "opening":
+		map_gen.reward_state = "open"
+	if map_gen.reward_state == "prize_ready":
+		_spawn_reward_chest(reward_chunk, floor_y, false)
+		return
+	if map_gen.reward_state == "open":
+		_spawn_reward_chest(reward_chunk, floor_y, true)
+		_deliver_reward_cache_items(reward_chunk, floor_y)
+		return
+	if map_gen.reward_kind in ["mini_boss", "swarm"]:
+		return
+	_spawn_reward_chest(reward_chunk, floor_y, false)
 
-	var chest := Node2D.new()
-	chest.name = "RewardChest"
+
+func _spawn_reward_chest(reward_chunk: Node2D, floor_y: float, is_open: bool) -> RewardChest:
+	if map_gen.reward_state == "opening":
+		map_gen.reward_state = "open"
+	var chest := REWARD_CHEST_SCENE.instantiate() as RewardChest
 	chest.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y + 9.0)
-	var visual := Polygon2D.new()
-	visual.polygon = PackedVector2Array([
-		Vector2(-18, -10), Vector2(18, -10), Vector2(18, 10), Vector2(-18, 10)
-	])
-	visual.color = Color(0.85, 0.65, 0.25)
-	chest.add_child(visual)
+	chest.is_open = is_open
+	chest.opening_started.connect(_on_reward_chest_opening_started)
+	chest.opened.connect(_on_reward_chest_opened)
 	reward_chunk.add_child(chest)
+	return chest
 
-	var rune := RunePickup.new()
-	var element_index := map_gen.rng.randi_range(0, Elements.ALL.size() - 1)
-	rune.set_rune(RuneRoller.default().roll(Elements.ALL[element_index], RuneData.Target.WEAPON))
-	rune.position = Vector2(MapGenerator.CHUNK_W / 2.0, floor_y - 16.0)
-	reward_chunk.add_child(rune)
-	rune.tree_exiting.connect(func():
-		if is_instance_valid(map_gen):
-			map_gen.reward_cleared = true
-	)
+
+func _spawn_reward_swarm(reward_chunk: Node2D, floor_y: float) -> void:
+	var composition := reward_swarm_composition(map_gen.reward_seed)
+	_reward_encounter_remaining = composition.size()
+	for index in composition.size():
+		var choice: Dictionary = composition[index]
+		var spawn := EnemySpawnPoint.new()
+		spawn.position = Vector2(MapGenerator.CHUNK_W / 2.0 + (index - 1) * 48.0, floor_y)
+		spawn.enemy_scene = load(str(choice["scene"])) as PackedScene
+		if not str(choice["stats"]).is_empty():
+			spawn.enemy_stats = load(str(choice["stats"])) as EnemyStats
+		reward_chunk.add_child(spawn)
+		_track_reward_encounter_enemy(spawn.spawn())
+
+
+static func reward_swarm_composition(reward_seed: int) -> Array[Dictionary]:
+	var swarm_rng := RandomNumberGenerator.new()
+	swarm_rng.seed = hash("reward_swarm:%d" % reward_seed)
+	var composition: Array[Dictionary] = []
+	for _index in range(3):
+		composition.append((REWARD_SWARM_TABLE[swarm_rng.randi_range(0, REWARD_SWARM_TABLE.size() - 1)] as Dictionary).duplicate(true))
+	return composition
+
+
+func _track_reward_encounter_enemy(enemy: Node) -> void:
+	if enemy == null or not enemy.has_signal("defeated"):
+		push_error("Reward encounter enemy must expose a defeated signal")
+		return
+	if _reward_encounter_remaining == 0:
+		_reward_encounter_remaining = 1
+	enemy.connect("defeated", _on_reward_encounter_enemy_defeated, CONNECT_ONE_SHOT)
+
+
+func _on_reward_encounter_enemy_defeated() -> void:
+	if map_gen == null or map_gen.reward_state != "encounter_active":
+		return
+	_reward_encounter_remaining = maxi(0, _reward_encounter_remaining - 1)
+	if _reward_encounter_remaining > 0:
+		return
+	map_gen.reward_state = "prize_ready"
+	var reward_chunk: Node2D = null
+	for child in get_children():
+		if child.is_in_group("reward_chunk"):
+			reward_chunk = child as Node2D
+			break
+	if reward_chunk == null:
+		return
+	var floor_y := MapGenerator.CHUNK_H - 32.0 - 15.0
+	_spawn_reward_chest(reward_chunk, floor_y, false)
+
+
+func _on_reward_chest_opened() -> void:
+	if map_gen == null or map_gen.reward_state != "opening":
+		return
+	map_gen.reward_state = "open"
+	var reward_chunk := get_node_or_null("RewardChunk") as Node2D
+	if reward_chunk == null:
+		for child in get_children():
+			if child.is_in_group("reward_chunk"):
+				reward_chunk = child as Node2D
+				break
+	_deliver_reward_cache_items(reward_chunk, MapGenerator.CHUNK_H - 32.0 - 15.0)
+
+
+func _on_reward_chest_opening_started() -> void:
+	if map_gen != null and map_gen.reward_state in ["sealed", "prize_ready"]:
+		map_gen.reward_state = "opening"
+
+
+func _deliver_reward_cache_items(reward_chunk: Node2D, floor_y: float) -> void:
+	if reward_chunk == null or map_gen == null or not MapGenerator.is_valid_reward_payload(map_gen.reward_payload):
+		return
+	if not bool(map_gen.reward_payload.get("qi_claimed", false)):
+		UpgradeManager.award_qi(float(map_gen.reward_payload.get("qi_amount", 0.0)))
+		map_gen.reward_payload["qi_claimed"] = true
+	var claimed_ids: Array = map_gen.reward_payload.get("claimed_rune_ids", [])
+	var rune_entries: Array = map_gen.reward_payload.get("runes", [])
+	for index in rune_entries.size():
+		var entry: Dictionary = rune_entries[index]
+		var reward_id := str(entry.get("id", ""))
+		if claimed_ids.has(reward_id):
+			continue
+		var rune_data := RuneData.from_dict(entry.get("rune", {}))
+		if rune_data == null:
+			continue
+		var pickup := RunePickup.new()
+		pickup.reward_id = reward_id
+		pickup.set_rune(rune_data)
+		pickup.position = Vector2(MapGenerator.CHUNK_W / 2.0 + (index * 18.0), floor_y - 16.0)
+		pickup.picked_up.connect(_on_reward_rune_picked_up)
+		reward_chunk.add_child(pickup)
+	_try_complete_reward_cache()
+
+
+func _on_reward_rune_picked_up(reward_id: String) -> void:
+	if map_gen == null or reward_id.is_empty():
+		return
+	var claimed_ids: Array = map_gen.reward_payload.get("claimed_rune_ids", [])
+	if not claimed_ids.has(reward_id):
+		claimed_ids.append(reward_id)
+		map_gen.reward_payload["claimed_rune_ids"] = claimed_ids
+	_try_complete_reward_cache()
+
+
+func _try_complete_reward_cache() -> void:
+	if map_gen == null or bool(map_gen.reward_payload.get("qi_claimed", false)) == false:
+		return
+	var runes: Array = map_gen.reward_payload.get("runes", [])
+	var claimed_ids: Array = map_gen.reward_payload.get("claimed_rune_ids", [])
+	if claimed_ids.size() >= runes.size():
+		map_gen.reward_state = "complete"
+		map_gen.reward_cleared = true
 
 func _find_spawn_points(node: Node) -> void:
 	for child in node.get_children():

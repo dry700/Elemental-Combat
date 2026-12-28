@@ -15,6 +15,7 @@ extends Node2D
 ## hitbox — then each physics frame call update(delta, player_pos) and
 ## read should_chase() to decide whether to move toward the player.
 
+const AttackSignalPopup = preload("res://scripts/ui/attack_signal.gd")
 enum State { IDLE, CHASE, TELEGRAPH, ACTIVE, COOLDOWN }
 
 @export var stats: EnemyStats
@@ -81,6 +82,12 @@ func is_engaged() -> bool:
 func update(delta: float, player_global_pos: Vector2) -> void:
 	if stats == null:
 		return
+	var owner_body := get_parent()
+	if owner_body != null and "elemental" in owner_body:
+		var elemental := owner_body.get("elemental") as ElementalCombatant
+		if elemental != null and elemental.is_disabled():
+			interrupt()
+			return
 
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
 	var distance := global_position.distance_to(player_global_pos)
@@ -126,6 +133,9 @@ func _start_telegraph() -> void:
 	_current_is_special = (_attack_count % stats.special_attack_every) == 0
 	_state = State.TELEGRAPH
 	_timer = stats.special_telegraph_duration if _current_is_special else stats.telegraph_duration
+	var parent_node := get_parent() as Node2D
+	if parent_node != null:
+		AttackSignalPopup.spawn(parent_node, Vector2(0.0, -28.0), _timer, _current_is_special)
 	telegraph_started.emit(_current_is_special)
 
 

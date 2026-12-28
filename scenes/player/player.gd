@@ -441,11 +441,7 @@ func _start_plunge(weapon_to_use: WeaponStats) -> void:
 	weapon_sprite.visible = weapon_sprite.texture != null
 	weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	weapon_sprite.position = Vector2.ZERO
-	
-	var actual_reach := _active_weapon.reach
-	if _active_weapon.weapon_texture != null:
-		actual_reach = float(_active_weapon.weapon_texture.get_width())
-	weapon_sprite.offset = Vector2(actual_reach / 2.0, 0.0)
+	weapon_sprite.offset = Vector2.ZERO
 	
 	hitbox.position.x = WEAPON_GRIP_OFFSET
 	hitbox.rotation = deg_to_rad(90)  # Point straight down
@@ -778,10 +774,7 @@ func _start_heavy_windup(weapon_to_use: WeaponStats, action: String) -> void:
 	_heavy_charge_ratio = 0.0
 	_heavy_arrow_speed_mult = 1.0
 	state = State.HEAVY_WINDUP
-	var windup_reach := _active_weapon.reach
-	if _active_weapon.weapon_texture != null:
-		windup_reach = float(_active_weapon.weapon_texture.get_width())
-	_apply_weapon_sprite_layout(_active_weapon, windup_reach)
+	_apply_weapon_sprite_layout(_active_weapon)
 	weapon_sprite.modulate = Color.WHITE
 	hitbox.position.x = WEAPON_GRIP_OFFSET
 	var start_step: ComboStepData = _active_weapon.combo_steps[0] if not _active_weapon.combo_steps.is_empty() else null
@@ -881,11 +874,12 @@ func _step_start_rotation(step: ComboStepData) -> float:
 	return 0.0
 
 
-func _apply_weapon_sprite_layout(weapon_stats: WeaponStats, reach: float) -> void:
+func _apply_weapon_sprite_layout(weapon_stats: WeaponStats) -> void:
 	weapon_sprite.texture = weapon_stats.weapon_texture
 	weapon_sprite.visible = weapon_sprite.texture != null
-	if weapon_sprite.texture != null:
-		weapon_sprite.offset = Vector2(reach / 2.0, 0.0)
+	# Weapon PNGs are authored with the grip at x=0, so keep that pixel
+	# on the Hitbox origin instead of shifting the whole texture right.
+	weapon_sprite.offset = Vector2.ZERO
 	weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	weapon_sprite.position = Vector2.ZERO  # sits at Hitbox's own origin now — Hitbox's transform does the moving
 	weapon_sprite.rotation = 0.0
@@ -972,7 +966,7 @@ func _configure_hitbox_for_current_swing() -> void:
 	if rect != null:
 		rect.size = Vector2(actual_reach, actual_radius * 2.0)
 	hitbox_shape.position.x = actual_reach / 2.0  # extends OUTWARD from the grip, not centered on it
-	_apply_weapon_sprite_layout(_active_weapon, actual_reach)
+	_apply_weapon_sprite_layout(_active_weapon)
 
 
 func _get_active_rune_modifier_value(modifier_id: StringName) -> float:

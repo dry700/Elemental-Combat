@@ -145,16 +145,17 @@ values, both still synchronous — **unaffected**.
 
 `ElementalCombatant.mitigate_damage(raw_damage: float) -> float`:
 
-	effective_armor := armor + armor_buff.get_bonus_armor()
+	effective_armor := armor + armor_buff.get_bonus_armor() + rust_shell.get_bonus_armor()
 	return raw_damage * (100.0 / (100.0 + effective_armor))
 
 Diminishing-returns curve — 10 armor ≈ 9% reduction, 100 armor ≈ 50%,
 armor never fully negates a hit. Applies **uniformly** to every damage
 source that reaches `_apply_damage()` — weapon hits, DoT ticks, and
-`bonus_damage_dealt` (Wildfire chain, Rusted Chunk) all pass through the
-same mitigation, no exceptions carved out for DoT bypassing armor. This
-is a deliberate simplicity call, not a balance-tested one — revisit if
-playtesting says DoT should ignore armor thematically.
+`bonus_damage_dealt` (Wildfire chain, Rust Shell burst, legacy Rusted
+Chunk) all pass through the same mitigation, no exceptions carved out for
+DoT bypassing armor. Rust Shell adds +20 armor only while its capture is
+active. This is a deliberate simplicity call, not a balance-tested one —
+revisit if playtesting says DoT should ignore armor thematically.
 
 **Call site — every owner's `_apply_damage()` needs this one-line change**
 (four files, no shared base class to patch once):
@@ -517,7 +518,7 @@ effect, larger magnitude only" rule — see the template note below).
 
 | Reaction | Pair | Generated | Favor generated element (lean into signature effect) | Favor the other element (themed cross-effect) |
 |---|---|---|---|---|
-| Condensation | Kim+Thủy | Thủy | **Tidal Wave** — instant AoE burst at the reaction point: 10 damage + slow (×0.5 for 3.5s, Condensation's own Tier 2 numbers) to every combatant within 65px radius, bystander-excluded per the standard AoE pattern (§4.4). Reuses `bonus_damage_dealt` — no new signal. | **Rusted Chunk** — see §4.8.5, new object type |
+| Condensation | Kim+Thủy | Thủy | **Tidal Wave** — instant AoE burst at the reaction point: 10 damage + slow (×0.5 for 3.5s, Condensation's own Tier 2 numbers) to every combatant within 65px radius, bystander-excluded per the standard AoE pattern (§4.4). Reuses `bonus_damage_dealt` — no new signal. | **Rust Shell** — captures the reacting enemy; hits break its HP and release it with a burst, while expiry releases it without a burst. See §4.8.5. |
 | Overgrowth | Thủy+Mộc | Mộc | **The Vine** — one shared Vine per trigger. Mộc hits (only Mộc counts) build toward explosion; a Thủy hit blooms it instead. See §4.8.6. | **Watering** — same Vine, alternate fate. See §4.8.6. |
 | Wildfire | Mộc+Hỏa | Hỏa | **Overload** — see §4.8.7. | **Remnant → Spiked Ground** — see §4.8.8. |
 | Cinder Bloom | Hỏa+Thổ | Thổ | **Boulder** — see §4.8.9. | **Cinderstorm** — see §4.8.9. |
@@ -617,51 +618,42 @@ Removed: `get_charge_bonus`, `get_khac_magnitude_multiplier`,
 No longer manipulates Charge in any form, so it never contradicts A.4's
 weapon-class Charge ceiling. Closed, not just flagged.
 
-#### 4.8.5 Rusted Chunk (Condensation, favor-Kim)
+#### 4.8.5 Rust Shell (Condensation, favor-Kim)
 
-First object in the project that is both a projectile and a pickup —
-doesn't fit `BaseProjectile` (no landing state) or `WeaponPickup`/
-`SkillPickup` (no flight phase). New class:
-`scripts/reactions/rusted_chunk.gd`, `class_name RustedChunk extends Node2D`.
+On a player-caused Condensation reaction with Rank 2 Kim favor, encase
+only the directly reacting enemy in a temporary Rust Shell. The shell
+replaces the former Rusted Chunk pickup as this favor's effect; the
+legacy `RustedChunk` object remains available for its physics behavior
+and any unrelated caller.
 
-**State machine:** `FLYING → LANDED → (picked up | decayed)`
+**State machine:** `ACTIVE → (BROKEN | EXPIRED) → RELEASED`
 
-- **Spawn:** at the Condensation reaction's position. Direction =
-  `-hit_data.knockback.normalized()` (the "knocked loose" feel — reuses
-  the knockback vector already on `HitData`, no new field needed).
-  Fallback to `Vector2.RIGHT` if knockback is zero-approx (synthetic
-  skill hits), same guard `Hitbox._on_area_entered` already uses.
-- **FLYING:** `collision_mask = 2` (Hurtbox layer, `BaseProjectile`
-  convention). Speed 140, travels for 0.6s (~84px) unless it connects
-  first. The player's own Hurtbox is excluded from hits (this is their
-  reward, not self-damage) — same shape as `BaseProjectile.attacker`
-  exclusion, hardcoded to whichever combatant triggered the reaction.
-  On hitting an enemy Hurtbox: resolve owner's `ElementalCombatant`,
-  emit `bonus_damage_dealt(8.0)` on it (bypasses full reaction
-  resolution entirely — flat bonus damage, same philosophy as
-  `Projectile`/Ore Surge, not a new elemental application), then
-  `queue_free()`. Consumed — no pickup chance once it deals damage.
-- **On FLYING lifetime expiring without a hit:** switches to LANDED
-  instead of freeing — `collision_mask = 1` (player body layer,
-  `WeaponPickup` convention), starts a 12s landed-lifetime timer.
-- **LANDED:** auto-pickup on player contact (`body_entered`, no F-press
-  — this is a passive proc reward, not an equipment choice like
-  `WeaponPickup`/`SkillPickup`). On pickup: calls
-  `player.elemental.armor_buff.apply(8.0, 15.0)` (see `ArmorBuffEffect`
-  below), then `queue_free()`. If the 12s landed timer runs out unpicked,
-  it just `queue_free()`s — no effect granted.
+- **Capture:** stores the target and source on its `ElementalCombatant`.
+  The existing Condensation slow consumes `CCResistance` once; the shell
+  reuses that multiplier rather than consuming another control application.
+  A zero multiplier prevents capture. While active, `is_disabled()` keeps
+  enemy movement and attack AI locked.
+- **Shell HP:** `25%` of target max HP, clamped to `8–40`.
+- **Duration:** `3s × clamp(target max HP / 50, 0.75, 1.5) × control
+  multiplier`, clamped to `0.6–4s`. Higher-health targets get a longer
+  base lock; recent control resistance shortens it. Player control-duration
+  upgrades apply as they do to the Condensation slow.
+- **While captured:** target continues taking hits through ordinary
+  mitigation with `+20` temporary shell armor. Direct Hurtbox hits and
+  `bonus_damage_dealt` hits also reduce shell HP; neither bypasses the
+  target's normal health handler.
+- **BROKEN:** release the target and deal a burst equal to `40%` of shell
+  max HP, capped at `10%` of target max HP. The breaking hit is mitigated
+  while shell armor is still active; the burst is a separate hit after
+  release and armor removal.
+- **EXPIRED:** release the target with no burst.
+- Both release paths clear shell state and armor once. A small shell-health
+  bar and duration bar communicate remaining break resistance and lock time;
+  burst and expiry use distinct release visuals.
 
-**New component — `ArmorBuffEffect`** (`scripts/reactions/armor_buff_effect.gd`),
-same shape as every other timed component (`SlowEffect`/`DotEffect`/
-`DisableEffect`): `apply(amount, duration)` / `tick(delta)` /
-`get_bonus_armor()` / `expired` signal. **Refresh-only** — a second
-pickup while one is active resets the duration to 15s, does not stack
-the +8 magnitude, consistent with §1's "refresh-only, never stacking"
-principle. Lives as a new field on `ElementalCombatant`
-(`var armor_buff := ArmorBuffEffect.new()`), ticked alongside
-status/slow/disable in `ElementalCombatant.tick()`. It's an **additive
-layer on top of base `armor`**, not merged into it — Sever's shred
-targets base `armor` only, never touches the buff layer.
+The old `ArmorBuffEffect` remains an additive mitigation layer for the
+legacy Rusted Chunk pickup. It is not granted by the current Condensation
+Kim-favor effect.
 
 #### 4.8.6 The Vine (Overgrowth)
 
@@ -1250,8 +1242,9 @@ already framed as "spec said X, build does Y, here's why."*
   enemy-applied status is out of scope until A.6 enemy Charge sources are
   tuned in Sprint 3.
 - ~~Armor has no mitigation effect~~ **Resolved (§3.1)** — diminishing-
-  returns formula added, `get_armor_bonus()` (Vitality Rank 2) and
-  `armor_buff` (Rusted Chunk, §4.8.5) are both mechanically live now.
+  returns formula added, `get_armor_bonus()` (Vitality Rank 2), `rust_shell`
+  (Condensation Kim favor, §4.8.5), and the legacy `armor_buff` layer are
+  mechanically live.
 - ~~Boss stats missing armor/charge wiring~~ **Resolved (P12 T1.1)** —
   `BossStats` exports `armor` and `innate_charge`, wired into `ElementalCombatant`
   in `Boss._ready()`.

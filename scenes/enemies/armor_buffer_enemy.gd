@@ -1,5 +1,7 @@
 class_name ArmorBufferEnemy
 extends CharacterBody2D
+
+signal defeated
 ## A killable support enemy that periodically increases an ally's armor.
 
 @export var enemy_stats: EnemyStats
@@ -105,7 +107,10 @@ func _apply_damage(amount: float, is_perfect: bool = false) -> void:
 
 
 func _die() -> void:
+	if _is_dead:
+		return
 	_is_dead = true
+	defeated.emit()
 	hurtbox.invulnerable = true
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyStats" format=3]
+
+[ext_resource type="Script" uid="uid://dumwspw37ptk4" path="res://scenes/enemies/enemy_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+aggro_range = 120.0
+attack_range = 36.0
+chase_speed = 34.0
+damage = 16.0
+max_health = 80.0
+knockback_strength = 210.0
+attack_cooldown = 1.75
+element = &"tho"
+telegraph_duration = 0.55
+special_telegraph_duration = 1.0
+active_window = 0.18
+special_attack_every = 3
+qi_reward = 10.0

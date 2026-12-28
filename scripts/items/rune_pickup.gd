@@ -1,6 +1,8 @@
 class_name RunePickup
 extends Area2D
 
+signal picked_up(reward_id: String)
+
 ## A rolled rune lying in the world. Hud owns all chooser input; this node
 ## only tracks proximity and renders the target-specific pickup shape.
 
@@ -11,6 +13,7 @@ const SKILL_COLOR := Color(0.45, 0.8, 0.75)
 const PROMPT_COLOR := Color(1.0, 1.0, 1.0, 0.9)
 
 var rune: RuneData
+var reward_id: String = ""
 var _player_in_range: Player = null
 var _indicator: ElementIndicator
 
@@ -69,14 +72,16 @@ func _default_target_is_primary(player: Player) -> bool:
 		return false
 	return true
 
-func _do_pickup(player: Player, is_primary: bool) -> void:
+func _do_pickup(player: Player, is_primary: bool) -> bool:
 	if rune == null or not player.can_apply_rune(rune, is_primary):
-		return
+		return false
 	var previous: RuneData = player.weapon_rune if is_primary else player.secondary_weapon_rune
 	player.apply_rune(rune, is_primary)
+	picked_up.emit(reward_id)
 	if previous != null:
 		_spawn_dropped(previous, player.global_position)
 	queue_free()
+	return true
 
 func _spawn_dropped(old_rune: RuneData, pos: Vector2) -> void:
 	var scene_root := get_parent()

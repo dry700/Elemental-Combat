@@ -161,7 +161,7 @@ func test_heavy_windup_holds_weapon_at_starting_swing_angle() -> void:
 	player._start_heavy_windup(greatsword, "attack")
 	assert_almost_eq(player.hitbox.rotation, deg_to_rad(-100.0), 0.001)
 	if greatsword.weapon_texture != null:
-		assert_almost_eq(player.weapon_sprite.offset.x, float(greatsword.weapon_texture.get_width()) * 0.5, 0.01)
+		assert_eq(player.weapon_sprite.offset, Vector2.ZERO)
 
 	player._reset_heavy_windup()
 	assert_almost_eq(player.hitbox.rotation, 0.0, 0.001)

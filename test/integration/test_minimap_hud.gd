@@ -62,9 +62,10 @@ func test_minimap_shows_for_procedural_room_and_tracks_cell_changes() -> void:
 	var viewport_rect := get_viewport().get_visible_rect()
 	assert_true(panel_rect.position.x >= viewport_rect.position.x and panel_rect.end.x <= viewport_rect.end.x)
 	assert_true(panel_rect.position.y >= viewport_rect.position.y and panel_rect.end.y <= viewport_rect.end.y)
-	assert_almost_eq(panel_rect.end.x, viewport_rect.end.x - MinimapWidget.RIGHT_MARGIN, 0.1, "panel should sit 10 px from the top-right screen edge")
-	assert_almost_eq(panel_rect.position.y, MinimapWidget.TOP_OFFSET, 0.1, "panel should sit 12 px from the top edge")
-	assert_eq(widget.size, MinimapWidget.PANEL_SIZE)
+	assert_almost_eq(panel_rect.end.x, viewport_rect.end.x - MinimapWidget.RIGHT_MARGIN, 0.1, "widget should sit 4 px from the right screen edge")
+	assert_almost_eq(panel_rect.position.y, MinimapWidget.TOP_OFFSET, 0.1, "widget should sit 4 px from the top edge")
+	assert_almost_eq(widget.size.x, MinimapWidget.PANEL_SIZE.x, 0.01)
+	assert_almost_eq(widget.size.y, MinimapWidget.PANEL_SIZE.y, 0.01)
 	var current_cells := _current_cells()
 	assert_true(current_cells[Vector2i(0, 0)]["current"])
 

@@ -2,7 +2,7 @@ class_name RustedChunk
 extends Node2D
 const WorldMotionScript := preload("res://scripts/combat/world_motion.gd")
 
-## §4.8.5 — Condensation Rank 2 (favor-Kim) drop.
+## Legacy RustedChunk pickup, no longer used by Condensation's Kim favor.
 ##
 ## First object that is both a projectile and a pickup — doesn't fit
 ## BaseProjectile (no LANDED state) or WeaponPickup (no FLYING phase).

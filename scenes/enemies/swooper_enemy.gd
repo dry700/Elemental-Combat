@@ -15,6 +15,8 @@ extends CharacterBody2D
 @export var recover_duration: float = 0.7
 @export var damage: float = 12.0
 @export var knockback_strength: float = 150.0
+@export var hover_offset_x: float = 85.0
+@export var align_height_tolerance: float = 14.0
 @export var starting_element: StringName = Elements.NONE
 @export var starting_charge: int = 1
 @export var qi_reward: float = 3.0
@@ -24,6 +26,7 @@ const SLOWED_TINT: Color = Color(0.55, 0.75, 1.0)
 const DISABLED_TINT: Color = Color(1.0, 0.55, 0.25)
 const TELEGRAPH_TINT: Color = Color(1.0, 0.9, 0.3)
 const DEATH_TINT: Color = Color(0.3, 0.3, 0.3)
+const RUNE_DROP_CHANCE: float = 0.35
 
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var visual_polygon: Polygon2D = $PlaceholderVisual
@@ -49,7 +52,9 @@ var _state: State = State.HOVER
 var _swoop_dir: Vector2 = Vector2.ZERO
 
 var _hitbox: Hitbox
+var _dash_line: Line2D
 const DamagePopup = preload("res://scripts/ui/damage_number.gd")
+const AttackSignalPopup = preload("res://scripts/ui/attack_signal.gd")
 
 func _ready() -> void:
 	_update_facing()
@@ -57,6 +62,8 @@ func _ready() -> void:
 	_base_color = visual_polygon.color
 	
 	elemental.indicator_offset = Vector2(0, -14)
+	if starting_element == Elements.KIM:
+		starting_armor = maxf(starting_armor, 15.0)
 	elemental.armor = starting_armor
 	elemental.innate_element = starting_element
 	add_child(elemental)
@@ -81,6 +88,16 @@ func _ready() -> void:
 	add_child(_hitbox)
 	_hitbox.owner = self
 
+	_dash_line = Line2D.new()
+	_dash_line.name = "DashTelegraphLine"
+	_dash_line.width = 2.0
+	var line_color: Color = ElementIndicator.ELEMENT_COLOR.get(starting_element, Color(1.0, 0.55, 0.2))
+	_dash_line.default_color = Color(line_color.r, line_color.g, line_color.b, 0.85)
+	_dash_line.add_point(Vector2.ZERO)
+	_dash_line.add_point(Vector2.ZERO)
+	_dash_line.visible = false
+	add_child(_dash_line)
+
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
@@ -95,6 +112,8 @@ func _physics_process(delta: float) -> void:
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
 	
 	if elemental.is_disabled():
+		if _dash_line != null:
+			_dash_line.visible = false
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
@@ -138,33 +157,48 @@ func _process_hover(player: Node2D, delta: float) -> void:
 	var sight_blocked := SteamCloud.blocks_vision(global_position, player.global_position)
 	
 	if not sight_blocked and dist <= aggro_range:
-		var hover_target = player.global_position + Vector2(0, -90)
-		var dist_to_hover = global_position.distance_to(hover_target)
-		
-		# If close enough and off cooldown, prepare to dive!
-		if dist <= attack_range and _cooldown_timer <= 0.0:
-			_state = State.TELEGRAPH
-			_state_timer = telegraph_duration
+		var side := -1.0 if global_position.x < player.global_position.x else 1.0
+		var hover_target := Vector2(player.global_position.x + side * hover_offset_x, player.global_position.y)
+		var dist_to_hover := global_position.distance_to(hover_target)
+		var height_aligned := absf(global_position.y - player.global_position.y) <= align_height_tolerance
+
+		# Must fly to the player's height level before telegraphing a horizontal ram.
+		if height_aligned and dist <= attack_range and _cooldown_timer <= 0.0:
+			_start_telegraph(player)
 			return
-			
-		# Otherwise, fly towards the hover position
+
+		# Otherwise, fly toward the side hover point at the player's height level.
 		if dist_to_hover > 10.0:
-			var dir = (hover_target - global_position).normalized()
+			var dir := (hover_target - global_position).normalized()
 			velocity = dir * float_speed * elemental.get_speed_multiplier()
 		else:
 			velocity = velocity.move_toward(Vector2.ZERO, float_speed * delta * 5.0)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, float_speed * delta * 5.0)
 
-func _start_swoop(player: Node2D) -> void:
+
+func _start_telegraph(player: Node2D) -> void:
+	_state = State.TELEGRAPH
+	_state_timer = telegraph_duration * (0.85 if starting_element == Elements.HOA else 1.0)
+	var dir_x := 1.0 if player.global_position.x >= global_position.x else -1.0
+	_swoop_dir = Vector2(dir_x, 0.0)
+	facing = int(dir_x)
+	if _dash_line != null:
+		var line_len := swoop_speed * swoop_duration
+		_dash_line.set_point_position(0, Vector2.ZERO)
+		_dash_line.set_point_position(1, _swoop_dir * line_len)
+		_dash_line.visible = true
+	AttackSignalPopup.spawn(self, Vector2(0.0, -26.0), telegraph_duration)
+
+func _start_swoop(_player: Node2D) -> void:
+	if _dash_line != null:
+		_dash_line.visible = false
 	_state = State.SWOOP
 	_state_timer = swoop_duration
-	if is_instance_valid(player):
-		_swoop_dir = (player.global_position - global_position).normalized()
-	else:
-		_swoop_dir = Vector2.DOWN
-	if _swoop_dir.x != 0.0:
-		facing = int(sign(_swoop_dir.x))
+	if _swoop_dir.x == 0.0:
+		_swoop_dir = Vector2(float(facing), 0.0)
+	_swoop_dir = Vector2(sign(_swoop_dir.x), 0.0)
+	facing = int(_swoop_dir.x)
 		
 	# Enable the melee hitbox
 	_hitbox.damage = damage
@@ -186,6 +220,8 @@ func _resting_color() -> Color:
 		return DISABLED_TINT
 	if elemental.is_slowed():
 		return SLOWED_TINT
+	if starting_element != Elements.NONE and ElementIndicator.ELEMENT_COLOR.has(starting_element):
+		return _base_color.lerp(ElementIndicator.ELEMENT_COLOR[starting_element], 0.32)
 	return _base_color
 
 func get_health_ratio() -> float:
@@ -226,14 +262,17 @@ func _die() -> void:
 	_is_dead = true
 	hurtbox.invulnerable = true
 	_hitbox.disable()
+	if _dash_line != null:
+		_dash_line.visible = false
 	visual.set_tint(DEATH_TINT)
 	health_bar.visible = false
 	QiOrb.spawn_burst(get_parent(), global_position, qi_reward)
 	if starting_element != Elements.NONE:
-		var rune := RunePickup.new()
-		rune.set_rune(RuneRoller.default().roll(RunePickup.roll_spirit_element(starting_element), RuneData.Target.WEAPON))
-		rune.global_position = global_position
-		get_parent().add_child.call_deferred(rune)
+		if randf() < RUNE_DROP_CHANCE:
+			var rune := RunePickup.new()
+			rune.set_rune(RuneRoller.default().roll(RunePickup.roll_spirit_element(starting_element), RuneData.Target.WEAPON))
+			rune.global_position = global_position
+			get_parent().add_child.call_deferred(rune)
 		SkillPickup.spawn_drop(get_parent(), global_position, starting_element, 0.08)
 	await get_tree().create_timer(0.3).timeout
 	queue_free()

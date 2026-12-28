@@ -1,6 +1,10 @@
 # Current Implementation Plan
 
 Source of truth: [Design.md](docs/Design.md). Execution order and repository rules are tracked in [AGENT_PLAN.md](AGENT_PLAN.md). The completed shop-and-skills work is detailed in [plan-shop-and-skills.md](docs/plan-shop-and-skills.md). The boss overhaul plan is detailed in [plan-boss.md](plan-boss.md). The active skills rework plan is detailed in [plan-skills.md](plan-skills.md). The playstyle upgrades plan is detailed in [plan-upgrades.md](plan-upgrades.md). The Start Room, loadout randomizer, and tutorial merge are detailed in [plan-start-room.md](plan-start-room.md). Projectile and reaction-object physics are planned in [plan-physics.md](plan-physics.md). Map generation rework is tracked in [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md) (P20).
+
+The moving-platform carry follow-up is documented in [plan-moving-platform-carry.md](plan-moving-platform-carry.md). The reward branch upgrade is tracked in [plan-reward-branch.md](plan-reward-branch.md).
+The Condensation favor-Kim rework is planned in [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md).
+The minimap visual follow-up is planned in [plan-minimap-visual-revamp.md](plan-minimap-visual-revamp.md).
 The enemy perception and elemental-ability follow-up is planned in [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md).
 
 ## Phase status
@@ -27,6 +31,9 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 - [x] P18 — Start Room, Loadout Randomizer, and Tutorial Merge — automated implementation complete; manual verification remains (see [plan-start-room.md](plan-start-room.md); supersedes P4 tutorial onboarding)
 - [x] P19 — Physics for Projectiles and Reaction Objects — automated implementation and verification complete; manual playtest remains (see [plan-physics.md](plan-physics.md))
 - [ ] P20 — Map Generation Rework — Phases 0–2 complete; validation, pacing tests, and authored shape coverage remain (see [P17 — Map generation rework plan.md](P17%20%E2%80%94%20Map%20generation%20rework%20plan.md))
+- [x] P21 — Moving Platform Carry Follow-up — physics-synchronized one-way platforms carry `CharacterBody2D` actors; reaction-object carry and collapse behavior verified.
+- [ ] P22 — Reward Branch Upgrade — Phase 0 complete; seeded reward data validation is implemented, Phase 1 persistence is next (see [plan-reward-branch.md](plan-reward-branch.md))
+- [x] P23 — Condensation Favor-Kim Rust Shell Rework — implementation and automated verification complete; in-game balance pass remains (see [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md))
 
 ## Verified current state
 
@@ -34,6 +41,9 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 - `UpgradeManager` owns per-run Qi, upgrade rank curves, and spend tracking; safe getters `weapon_might_cost()` and `vitality_cost()` eliminate duplicate logic.
 - Procedural room exits are open from the start (`exit.locked = false`, Dead Cells style); boss room remains locked until defeat.
 - Procedural map generation has a seeded layout, export-safe chunk catalogue, superset door sealing, and a persisted mini-boss/chest reward branch; the fixed ShopRoom sequence remains unchanged.
+- Moving-platform follow-up: `OneWayPlatform` is an `AnimatableBody2D` synchronized to physics, and `chunk_drop`'s animation uses physics callbacks. Platform carry/collapse integration tests passed; the full GUT suite passed (551/551) at completion.
+- Reward branch Phase 0: typed reward kinds/states, deterministic 50/30/10/10 outcome roll, and validation for serialized Qi/rune/claim data are implemented; the unit suite passes (259/259). Save-state integration is the next phase.
+- P23 replaces Condensation's Rank 2 Kim-favor Rusted Chunk with a timed, HP-scaled Rust Shell: +20 armor while captured, shell HP at 25% of target max HP (clamped 8–40), resistance-scaled duration (0.6–4.0s), and a bounded break burst. Shell expiry releases without a burst. Full GUT suite: 597/597; in-game balance playtest remains.
 - Shop contains `ShopStation` (F interaction opens card menu), 30% max HP Restore option (`20 + 10 * uses`, no-op/free at full HP), a free baseline weapon rune, and two distinct priced weapon stalls (Light: 35, Medium: 45, Heavy: 55 Qi).
 - Refresh Shop fee is removed; continuous multi-purchases are supported in a single shop visit.
 - Loop persistence and scaling: `RunManager` tracks loops (`loop`); winning runs carry Qi, upgrades, held weapons, and equipped runes (`pending_weapon_rune`, `pending_secondary_weapon_rune`); enemy and boss HP and damage scale by `1.0 + 0.25 * (loop - 1)` via `EnemySpawnPoint.spawn()`; death resets to loop 1.
@@ -68,14 +78,18 @@ The enemy perception and elemental-ability follow-up is planned in [plan-enemy-a
 
 ## Exact next item
 
-- P19 — Physics for Projectiles and Reaction Objects ([plan-physics.md](plan-physics.md)): automated implementation and verification are complete (`517` tests, `3,230` assertions); manual playtest remains. P18 manual verification remains deferred.
+- P22 — Reward Branch Upgrade ([plan-reward-branch.md](plan-reward-branch.md)): Phase 0 is complete; next implement Phase 1, rolling and persisting reward outcomes and payloads. P20 map-validation tasks and P19 manual playtest remain tracked separately.
 
 ## Deferred work
 
 - P17 — Playstyle Upgrades: implementation and automated verification are complete; in-game balance tuning remains.
-- Enemy AI Soft Upgrade: plan complete; wider aggro and role-specific elemental abilities are not implemented (see [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md)).
 - P18 — Start Room, Loadout Randomizer, and Tutorial Merge: implementation, full automated suite, and docs are complete; manual verification remains deferred in [plan-start-room.md](plan-start-room.md).
 - P19 — Physics for Projectiles and Reaction Objects: implementation is in progress in [plan-physics.md](plan-physics.md).
+- P21 — Moving Platform Carry Follow-up: implementation and automated verification are complete; manual playtest remains.
+- P22 — Reward Branch Upgrade: Phase 0 is complete; continue with Phase 1 in [plan-reward-branch.md](plan-reward-branch.md).
+- P23 — Condensation Favor-Kim Rust Shell Rework: implementation and automated tests are complete; manual balance playtest remains in [plan-condensation-rust-shell.md](plan-condensation-rust-shell.md).
+- Minimap Visual Revamp: implementation and automated verification are complete; rendered contrast check remains (see [plan-minimap-visual-revamp.md](plan-minimap-visual-revamp.md)).
+- Enemy AI Soft Upgrade: plan complete; wider aggro and role-specific elemental abilities are not implemented (see [plan-enemy-ai-soft-upgrade.md](docs/plan-enemy-ai-soft-upgrade.md)).
 
 - P16 — Skills Rework: design and add the 2 new actives (Mộc/Kim); loadout passive column is implemented. Balance playtest remains.
 - P15 — Boss Overhaul: Thổ Ngưu automated build order complete; interactive pass for attack timing, jumpability, and wave/support spacing remains.

@@ -1,4 +1,3 @@
-# Plan: Boss "Thổ Ngưu" (placeholder name)
 
 Status: **implementation in progress.** Build-order steps 1–6, passive-window center flight and intangibility, target-piercing shockwave with intensified travelling sparks, and heavy-weight impact feedback for all boss attacks are implemented; focused boss tests and the full GUT suite pass (419 tests, 2,596 assertions). The interactive playtest is pending. All numbers remain placeholders to tune in playtesting.
 This replaces the current Ember Tide boss. Fold it into Design.md (§A.6 bosses) when implemented.

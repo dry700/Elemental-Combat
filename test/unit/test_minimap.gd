@@ -107,10 +107,28 @@ func test_widget_builds_repeatable_visited_nodes_links_and_stubs() -> void:
 	assert_false(by_cell.has(Vector2i(1, 1)), "unvisited neighbor must not be drawn")
 	assert_false(by_cell[Vector2i(0, 0)]["current"])
 	assert_true(by_cell[Vector2i(1, 0)]["current"])
+	assert_almost_eq(by_cell[Vector2i(0, 0)]["rect"].size.x, by_cell[Vector2i(0, 0)]["rect"].size.y, 0.001, "rooms should be square")
+	assert_eq(by_cell[Vector2i(0, 0)]["fill_color"], MinimapWidget.CELL_COLOR)
+	assert_eq(by_cell[Vector2i(1, 0)]["fill_color"], MinimapWidget.CELL_COLOR)
 	assert_eq(first["links"][0]["from"], Vector2i(0, 0))
 	assert_eq(first["links"][0]["to"], Vector2i(1, 0))
+	var link_rect: Rect2 = first["links"][0]["rect"]
+	assert_true(link_rect.size.x > 0.0 and link_rect.size.y > 0.0, "room link should be a filled rectangle")
+	assert_eq(first["links"][0]["fill_color"], by_cell[Vector2i(0, 0)]["fill_color"], "link fill should match room fill")
+	assert_almost_eq(link_rect.position.x, by_cell[Vector2i(0, 0)]["rect"].end.x, 0.001)
+	assert_almost_eq(link_rect.end.x, by_cell[Vector2i(1, 0)]["rect"].position.x, 0.001)
+	assert_true(link_rect.size.x < by_cell[Vector2i(0, 0)]["rect"].size.x, "closer rooms should leave a gap shorter than a room side")
+	assert_true(link_rect.size.y < by_cell[Vector2i(0, 0)]["rect"].size.y, "connector thickness should be smaller than a room side")
+	assert_almost_eq(link_rect.size.y, by_cell[Vector2i(0, 0)]["rect"].size.y * MinimapWidget.CONNECTOR_THICKNESS_RATIO, 0.001)
 	assert_eq(first["stubs"][0]["from"], Vector2i(1, 0))
 	assert_eq(first["stubs"][0]["dir"], MinimapWidget.DIR_DOWN)
+	var stub_rect: Rect2 = first["stubs"][0]["rect"]
+	assert_true(stub_rect.size.x > 0.0 and stub_rect.size.y > 0.0, "open exit should be a filled rectangle")
+	assert_eq(first["stubs"][0]["fill_color"], by_cell[Vector2i(1, 0)]["fill_color"], "stub fill should match room fill")
+	assert_almost_eq(stub_rect.position.y, by_cell[Vector2i(1, 0)]["rect"].end.y, 0.001)
+	assert_true(stub_rect.size.x < by_cell[Vector2i(1, 0)]["rect"].size.x, "open-exit path should be narrower than a room")
+	assert_true(stub_rect.size.y < by_cell[Vector2i(1, 0)]["rect"].size.y, "open-exit path should be shorter than a room")
+	assert_almost_eq(stub_rect.size.x, by_cell[Vector2i(1, 0)]["rect"].size.x * MinimapWidget.CONNECTOR_THICKNESS_RATIO, 0.001)
 	snapshot["visited_cells"].append(Vector2i(1, 1))
 	assert_eq(widget.get_render_model()["cells"].size(), 2, "widget data is copied on assignment")
 
@@ -136,6 +154,29 @@ func test_widget_revisit_and_unvisited_filtering_stay_clean() -> void:
 	assert_eq(model["stubs"][0]["dir"], MinimapWidget.DIR_RIGHT)
 
 
+func test_widget_vertical_room_link_fills_gap_with_room_color() -> void:
+	var widget := MinimapWidgetScript.new()
+	add_child_autofree(widget)
+	var snapshot := _sample_snapshot()
+	snapshot["visited_cells"] = [Vector2i(1, 0), Vector2i(1, 1)]
+	widget.set_map_data(snapshot)
+
+	var model := widget.get_render_model(MinimapWidget.PANEL_SIZE)
+	assert_eq(model["links"].size(), 1)
+	var upper_room: Dictionary = model["cells"][0]
+	var lower_room: Dictionary = model["cells"][1]
+	var connector: Dictionary = model["links"][0]
+	var rect: Rect2 = connector["rect"]
+	assert_eq(connector["from"], Vector2i(1, 0))
+	assert_eq(connector["to"], Vector2i(1, 1))
+	assert_almost_eq(rect.position.y, upper_room["rect"].end.y, 0.001)
+	assert_almost_eq(rect.end.y, lower_room["rect"].position.y, 0.001)
+	assert_true(rect.size.y < upper_room["rect"].size.y, "closer rooms should leave a gap shorter than a room side")
+	assert_true(rect.size.x < upper_room["rect"].size.x, "vertical connector should be narrower than a room")
+	assert_almost_eq(rect.size.x, upper_room["rect"].size.x * MinimapWidget.CONNECTOR_THICKNESS_RATIO, 0.001)
+	assert_eq(connector["fill_color"], upper_room["fill_color"])
+
+
 func test_widget_fits_map_nodes_links_and_stubs_inside_panel_when_resized() -> void:
 	var widget := MinimapWidgetScript.new()
 	add_child_autofree(widget)
@@ -143,21 +184,46 @@ func test_widget_fits_map_nodes_links_and_stubs_inside_panel_when_resized() -> v
 	for panel_size in [MinimapWidget.PANEL_SIZE, Vector2(120.0, 96.0)]:
 		var model := widget.get_render_model(panel_size)
 		assert_eq(model["panel_size"], panel_size)
+		var cells_by_id: Dictionary = {}
 		for item in model["cells"]:
 			var rect: Rect2 = item["rect"]
+			cells_by_id[item["cell"]] = item
 			assert_true(rect.position.x >= 0.0 and rect.end.x <= panel_size.x)
 			assert_true(rect.position.y >= 0.0 and rect.end.y <= panel_size.y)
-		for stub in model["stubs"]:
-			var start: Vector2 = stub["start"]
-			var end: Vector2 = stub["end"]
-			assert_true(start.x >= 0.0 and start.x <= panel_size.x)
-			assert_true(start.y >= 0.0 and start.y <= panel_size.y)
-			assert_true(end.x >= 0.0 and end.x <= panel_size.x)
-			assert_true(end.y >= 0.0 and end.y <= panel_size.y)
+			assert_almost_eq(rect.size.x, rect.size.y, 0.001, "each room should remain square when resized")
+		for connector in model["links"] + model["stubs"]:
+			var rect: Rect2 = connector["rect"]
+			var room_rect: Rect2 = cells_by_id[connector["from"]]["rect"]
+			assert_true(rect.position.x >= 0.0 and rect.end.x <= panel_size.x)
+			assert_true(rect.position.y >= 0.0 and rect.end.y <= panel_size.y)
+			assert_true(rect.size.x > 0.0 and rect.size.y > 0.0)
+			assert_true(rect.size.x < room_rect.size.x and rect.size.y < room_rect.size.y, "path rectangles should be smaller than room squares")
+			assert_eq(connector["fill_color"], MinimapWidget.CELL_COLOR)
 	assert_true(widget.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	assert_eq(widget.anchors_preset, Control.PRESET_TOP_RIGHT)
 	assert_almost_eq(widget.offset_top, MinimapWidget.TOP_OFFSET, 0.01)
 	assert_almost_eq(widget.offset_right, -MinimapWidget.RIGHT_MARGIN, 0.01)
+
+
+func test_widget_scales_panel_and_room_geometry_to_80_percent() -> void:
+	var widget := MinimapWidgetScript.new()
+	add_child_autofree(widget)
+	widget.set_map_data(_sample_snapshot())
+
+	assert_eq(MinimapWidget.PANEL_SIZE, MinimapWidget.BASE_PANEL_SIZE * MinimapWidget.MINIMAP_SCALE)
+	var model := widget.get_render_model(MinimapWidget.PANEL_SIZE)
+	var base_map_area := Vector2(
+		MinimapWidget.BASE_PANEL_SIZE.x - MinimapWidget.BASE_PANEL_PADDING_X * 2.0,
+		MinimapWidget.BASE_PANEL_SIZE.y - MinimapWidget.BASE_MAP_PADDING_TOP - MinimapWidget.BASE_MAP_PADDING_BOTTOM
+	)
+	var base_layout_scale := minf(
+		base_map_area.x / (4.0 * MinimapWidget.CELL_STRIDE.x),
+		base_map_area.y / (3.0 * MinimapWidget.CELL_STRIDE.y)
+	)
+	var base_room_size := minf(MinimapWidget.CELL_STRIDE.x, MinimapWidget.CELL_STRIDE.y) * base_layout_scale * MinimapWidget.NODE_SIZE_RATIO
+	var scaled_room: Rect2 = model["cells"][0]["rect"]
+	assert_almost_eq(scaled_room.size.x, base_room_size * MinimapWidget.MINIMAP_SCALE, 0.001)
+	assert_almost_eq(scaled_room.size.y, base_room_size * MinimapWidget.MINIMAP_SCALE, 0.001)
 
 
 func test_widget_hides_when_snapshot_is_empty() -> void:

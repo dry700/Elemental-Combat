@@ -12,6 +12,15 @@ const DIR_RIGHT := 2
 const DIR_DOWN := 4
 const DIR_LEFT := 8
 
+enum RewardKind { SMALL_CACHE, BIG_CACHE, MINI_BOSS, SWARM }
+enum RewardState { SEALED, OPENING, OPEN, ENCOUNTER_ACTIVE, PRIZE_READY, COMPLETE }
+
+const REWARD_KIND_NAMES := [&"small_cache", &"big_cache", &"mini_boss", &"swarm"]
+const REWARD_STATE_NAMES := [&"sealed", &"opening", &"open", &"encounter_active", &"prize_ready", &"complete"]
+const SMALL_CACHE_ROLL_CUTOFF := 50
+const BIG_CACHE_ROLL_CUTOFF := 80
+const MINI_BOSS_ROLL_CUTOFF := 90
+
 var grid_w: int
 var grid_h: int
 var grid: Dictionary # Vector2i -> int (mask)
@@ -22,6 +31,9 @@ var shop_cell: Vector2i = Vector2i(-1, -1)
 var reward_cell: Vector2i = Vector2i(-1, -1)
 var reward_kind: String = "chest"
 var reward_cleared: bool = false
+var reward_seed: int = 0
+var reward_payload: Dictionary = {}
+var reward_state: String = "sealed"
 var chunk_paths: Dictionary = {} # Vector2i -> selected PackedScene path; empty until assigned or for emergency fallback.
 
 # A dictionary mapping mask (int) -> Array[PackedScene]
@@ -34,6 +46,83 @@ func _init(w: int, h: int) -> void:
 	grid_w = w
 	grid_h = h
 	grid = {}
+
+
+static func roll_reward_kind(rng: RandomNumberGenerator) -> int:
+	assert(rng != null, "MapGenerator.roll_reward_kind requires a seeded RNG")
+	var roll := rng.randi_range(0, 99)
+	if roll < SMALL_CACHE_ROLL_CUTOFF:
+		return RewardKind.SMALL_CACHE
+	if roll < BIG_CACHE_ROLL_CUTOFF:
+		return RewardKind.BIG_CACHE
+	if roll < MINI_BOSS_ROLL_CUTOFF:
+		return RewardKind.MINI_BOSS
+	return RewardKind.SWARM
+
+
+static func reward_kind_name(kind: int) -> StringName:
+	if kind < 0 or kind >= REWARD_KIND_NAMES.size():
+		push_error("MapGenerator: invalid reward kind %d" % kind)
+		return &""
+	return REWARD_KIND_NAMES[kind]
+
+
+static func is_valid_reward_kind(value: Variant) -> bool:
+	if not (value is String or value is StringName):
+		return false
+	return REWARD_KIND_NAMES.has(StringName(value))
+
+
+static func is_valid_reward_state(value: Variant) -> bool:
+	if not (value is String or value is StringName):
+		return false
+	return REWARD_STATE_NAMES.has(StringName(value))
+
+
+static func is_valid_reward_payload(payload: Variant) -> bool:
+	if not payload is Dictionary:
+		return false
+	var qi_amount: Variant = payload.get("qi_amount")
+	if not (qi_amount is int or qi_amount is float):
+		return false
+	if not is_finite(float(qi_amount)) or float(qi_amount) < 0.0:
+		return false
+	var qi_claimed: Variant = payload.get("qi_claimed")
+	if not qi_claimed is bool:
+		return false
+	var runes: Variant = payload.get("runes")
+	var claimed_rune_ids: Variant = payload.get("claimed_rune_ids")
+	if not (runes is Array and claimed_rune_ids is Array):
+		return false
+
+	var known_rune_ids: Dictionary = {}
+	for rune_entry in runes:
+		if not rune_entry is Dictionary:
+			return false
+		var raw_id: Variant = rune_entry.get("id")
+		if not (raw_id is String or raw_id is StringName):
+			return false
+		var rune_id := String(raw_id)
+		if rune_id.is_empty() or known_rune_ids.has(rune_id):
+			return false
+		var raw_rune: Variant = rune_entry.get("rune")
+		if not raw_rune is Dictionary:
+			return false
+		var rune := RuneData.from_dict(raw_rune)
+		if rune == null or rune.target != RuneData.Target.WEAPON or not Elements.ALL.has(rune.element):
+			return false
+		known_rune_ids[rune_id] = true
+
+	var claimed_ids: Dictionary = {}
+	for raw_claimed_id in claimed_rune_ids:
+		if not (raw_claimed_id is String or raw_claimed_id is StringName):
+			return false
+		var claimed_id := String(raw_claimed_id)
+		if not known_rune_ids.has(claimed_id) or claimed_ids.has(claimed_id):
+			return false
+		claimed_ids[claimed_id] = true
+	return true
+
 
 func load_pool_from_dir(_path: String) -> void:
 	chunk_pool.clear()
@@ -58,6 +147,14 @@ func generate(requested_seed: int = -1) -> void:
 	else:
 		seed = Time.get_ticks_usec()
 	rng.seed = seed
+	# Reward generation uses its own stream so chunk selection cannot perturb it.
+	var reward_rng := RandomNumberGenerator.new()
+	reward_rng.seed = seed ^ 0x5f3759df
+	reward_seed = reward_rng.randi()
+	reward_rng.seed = reward_seed
+	reward_kind = String(reward_kind_name(roll_reward_kind(reward_rng)))
+	reward_state = "encounter_active" if reward_kind in ["mini_boss", "swarm"] else "sealed"
+	reward_payload = _roll_reward_payload(reward_kind, reward_rng)
 
 	var layout := MapLayoutScript.new(grid_w, grid_h)
 	if not layout.generate(rng):
@@ -69,7 +166,18 @@ func generate(requested_seed: int = -1) -> void:
 	finish_cell = layout.finish_cell
 	reward_cell = layout.reward_cell
 	shop_cell = reward_cell
-	reward_kind = "mini_boss" if rng.randi_range(0, 1) == 0 else "chest"
+
+
+func _roll_reward_payload(kind: String, loot_rng: RandomNumberGenerator) -> Dictionary:
+	var qi_amount := 15.0 if kind == "small_cache" else (40.0 if kind in ["mini_boss", "swarm"] else 30.0)
+	var rune_count := 1 if kind == "small_cache" else 2
+	var runes: Array[Dictionary] = []
+	var roller := RuneRoller.default()
+	for index in range(rune_count):
+		var element := Elements.ALL[loot_rng.randi_range(0, Elements.ALL.size() - 1)]
+		var rune := roller.roll(element, RuneData.Target.WEAPON, loot_rng)
+		runes.append({"id": "reward_%d" % index, "rune": rune.to_dict()})
+	return {"qi_amount": qi_amount, "qi_claimed": false, "runes": runes, "claimed_rune_ids": []}
 
 func build_map(parent: Node2D) -> void:
 	for cell in grid:
@@ -260,7 +368,7 @@ func to_dict() -> Dictionary:
 				"chunk_path": str(chunk_paths.get(cell, "")),
 			})
 	return {
-		"version": 1,
+		"version": 2,
 		"seed": seed,
 		"grid_w": grid_w,
 		"grid_h": grid_h,
@@ -270,13 +378,18 @@ func to_dict() -> Dictionary:
 		"shop_cell": [reward_cell.x, reward_cell.y],
 		"reward_kind": reward_kind,
 		"reward_cleared": reward_cleared,
+		"reward_seed": reward_seed,
+		"reward_payload": reward_payload.duplicate(true),
+		"reward_state": reward_state,
 		"cells": cells,
 	}
 
 
 func load_layout(data: Dictionary) -> bool:
-	if int(data.get("version", 0)) != 1:
+	var version := int(data.get("version", 1))
+	if version < 1 or version > 2:
 		push_warning("MapGenerator: legacy or missing map_structure version; saved layout may be incompatible")
+		return false
 	var saved_width := int(data.get("grid_w", 0))
 	var saved_height := int(data.get("grid_h", 0))
 	var saved_cells: Variant = data.get("cells", [])
@@ -320,13 +433,35 @@ func load_layout(data: Dictionary) -> bool:
 	finish_cell = restored_finish
 	reward_cell = restored_reward
 	shop_cell = restored_reward
-	reward_kind = str(data.get("reward_kind", "chest"))
-	if reward_kind != "mini_boss":
-		reward_kind = "chest"
 	reward_cleared = bool(data.get("reward_cleared", false))
 	seed = int(data.get("seed", 0))
 	rng.seed = seed
+	var saved_kind: Variant = data.get("reward_kind", "chest")
+	if version == 1:
+		reward_kind = "mini_boss" if str(saved_kind) == "mini_boss" else "small_cache"
+		reward_state = "complete" if reward_cleared else ("encounter_active" if reward_kind == "mini_boss" else "sealed")
+		reward_seed = seed ^ 0x5f3759df
+		reward_payload = _roll_reward_payload(reward_kind, _rng_for_seed(reward_seed))
+		if reward_cleared:
+			reward_payload["qi_claimed"] = true
+			var claimed_ids: Array[String] = []
+			for rune_entry in reward_payload.get("runes", []):
+				claimed_ids.append(str(rune_entry.get("id", "")))
+			reward_payload["claimed_rune_ids"] = claimed_ids
+	else:
+		if not is_valid_reward_kind(saved_kind) or not is_valid_reward_state(data.get("reward_state")) or not is_valid_reward_payload(data.get("reward_payload")):
+			return false
+		reward_kind = str(saved_kind)
+		reward_seed = int(data.get("reward_seed", seed))
+		reward_state = str(data["reward_state"])
+		reward_payload = (data["reward_payload"] as Dictionary).duplicate(true)
 	return true
+
+
+static func _rng_for_seed(value: int) -> RandomNumberGenerator:
+	var seeded := RandomNumberGenerator.new()
+	seeded.seed = value
+	return seeded
 
 func _build_fallback_chunk(mask: int) -> Node2D:
 	var root := Node2D.new()
