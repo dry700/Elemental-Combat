@@ -117,6 +117,8 @@ func _spawn_dropped(old_skill: SkillData, slot_to_preserve: Slot) -> void:
 
 func _draw() -> void:
 	var color := PRIMARY_COLOR if slot == Slot.PRIMARY else SECONDARY_COLOR
+	var pickup_element: StringName = skill.element if skill != null else Elements.NONE
+	PickupElementGlow.draw_halo(self, pickup_element, Vector2.ZERO, ICON_SIZE * 0.5)
 	if skill != null and skill.icon != null:
 		draw_texture_rect(skill.icon, Rect2(Vector2(-ICON_SIZE * 0.5, -ICON_SIZE * 0.5), Vector2.ONE * ICON_SIZE), false)
 	else:
@@ -127,6 +129,7 @@ func _draw() -> void:
 		var label_position := Vector2(-14, 3) if is_passive else Vector2(-4, 5)
 		var font_size := 7 if is_passive else 14
 		draw_string(ThemeDB.fallback_font, label_position, label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size, Color.BLACK)
+	PickupElementGlow.draw_badge(self, pickup_element, Vector2(12.5, -7.5))
 	if _player_in_range != null:
 		draw_string(ThemeDB.fallback_font, Vector2(-40, -RADIUS - 6), _prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, PROMPT_COLOR)
 

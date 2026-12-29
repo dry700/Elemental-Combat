@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/resources/weapons/combo_step_data.gd" id="2"]
 [ext_resource type="Texture2D" path="res://assets/sprites/weapons/crossbow.png" id="3_crossbow"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/icons/lien_chau_no_icon.tres" id="bw_icon"]
 [sub_resource type="Resource" id="volley"]
 script = ExtResource("2")
 style = 2
@@ -12,6 +13,7 @@ style = 2
 script = ExtResource("1")
 weapon_name = "Repeating Crossbow"
 weapon_texture = ExtResource("3_crossbow")
+weapon_icon = ExtResource("bw_icon")
 weight = 1
 damage = 4.5
 perfect_condition = 9

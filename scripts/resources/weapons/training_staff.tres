@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://bracdq202ikas" path="res://scripts/resources/weapons/weapon_stats.gd" id="1_62swo"]
 [ext_resource type="Script" uid="uid://0fjribao1my8" path="res://scripts/resources/weapons/combo_step_data.gd" id="1_k2uaw"]
-[ext_resource type="Texture2D" uid="uid://fixv0pm5gvye" path="res://assets/sprites/weapons/icons/staff_icon.tres" id="3_4gyxo"]
 [ext_resource type="Texture2D" uid="uid://cxh25mr1hwg3v" path="res://assets/sprites/weapons/moc_staff.png" id="3_kpcfp"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/icons/training_staff_icon.tres" id="bw_icon"]
 [sub_resource type="Resource" id="Resource_step1"]
 script = ExtResource("1_k2uaw")
 swing_rotation_start_deg = -50.0
@@ -22,7 +22,7 @@ metadata/_custom_type_script = "uid://0fjribao1my8"
 script = ExtResource("1_62swo")
 weapon_name = "Training Staff"
 weapon_texture = ExtResource("3_kpcfp")
-weapon_icon = ExtResource("3_4gyxo")
+weapon_icon = ExtResource("bw_icon")
 perfect_condition = 3
 perfect_multiplier = 2.0
 attack_duration = 0.3

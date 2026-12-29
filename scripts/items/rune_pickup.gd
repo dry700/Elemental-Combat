@@ -104,6 +104,7 @@ func _can_direct_equip(player: Player) -> bool:
 func _draw() -> void:
 	var target := RuneData.Target.WEAPON if rune == null else rune.target
 	var color := WEAPON_COLOR if target == RuneData.Target.WEAPON else SKILL_COLOR
+	PickupElementGlow.draw_halo(self, rune.element if rune != null else Elements.NONE, Vector2.ZERO, RADIUS)
 	if target == RuneData.Target.WEAPON:
 		var s := HALF_SIZE
 		draw_rect(Rect2(Vector2(-s, -s), Vector2(s, s) * 2.0), color)

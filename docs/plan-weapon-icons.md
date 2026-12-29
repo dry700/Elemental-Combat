@@ -6,7 +6,7 @@ Give every weapon resource in `scripts/resources/weapons/` its own distinct blac
 
 ## Project fit
 
-- There are 14 weapon `.tres` resources in `scripts/resources/weapons/`.
+- There are 12 weapon `.tres` resources in `scripts/resources/weapons/`.
 - Weapon icons display in HUD and pickup contexts through each resource's `weapon_icon` field.
 - Existing weapon icons use 16×16 atlas regions. Keep that cell size and use transparent backgrounds, hard pixel edges, and nearest-neighbor scaling.
 - Assign a unique icon to every resource, including training weapons and runed variants. Do not point two weapon resources at the same icon region.
@@ -23,8 +23,6 @@ Create one 16×16 icon for each resource below. The suggested visual cues keep e
 | `lien_chau_no.tres` | Repeating Crossbow | Compact stock, cross-limbs, bowstring, and a small top rail. |
 | `mau.tres` | Lance | Long straight shaft with a narrow pointed lance head. |
 | `quan_dao.tres` | Glaive | Long shaft and broad hooked blade, distinct from the lance and pole saber. |
-| `runed_dagger.tres` | Runed Dagger (Fire/Earth) | Short dagger with a clear guard and two small contrasting rune marks. |
-| `runed_greatsword.tres` | Runed Greatsword (Metal/Metal) | Broad long blade with a heavy guard and a distinct rune pattern. |
 | `song_kiem.tres` | Twin Swords | Two separate short blades crossing or side by side, with both tips visible. |
 | `training_bow.tres` | Training Bow | Curved bow with a clearly visible taut string; no crossbow stock. |
 | `training_dagger.tres` | Training Dagger | Simple compact blade with a plain grip and guard, distinct from the runed dagger. |
@@ -35,16 +33,16 @@ Create one 16×16 icon for each resource below. The suggested visual cues keep e
 
 ## Asset and resource approach
 
-1. Draw a 14-cell icon sheet with transparent background, using a 16×16 cell for each icon and consistent spacing/alignment.
+1. Draw `assets/sprites/weapons/icons/weapon-icons-bw.png` as a transparent 64×48 sheet with a 4×3 grid of 16×16 cells.
 2. Keep the sheet's ordering aligned with the table above and add one `AtlasTexture` resource per cell under `assets/sprites/weapons/icons/`.
-3. Name the icon resources after their weapon resource, such as `dao_icon.tres`, `training_bow_icon.tres`, and `runed_dagger_icon.tres`.
-4. Set the `weapon_icon` field in all 14 weapon resources to that resource's unique atlas region. This includes resources that currently have no explicit icon and would otherwise fall back to `weapon_texture`.
+3. Name the icon resources after their weapon resource, such as `dao_icon.tres`, `dinh_nam_dao_icon.tres`, and `training_bow_icon.tres`.
+4. Set the `weapon_icon` field in all 12 weapon resources to that resource's unique atlas region. This includes resources that currently have no explicit icon and would otherwise fall back to `weapon_texture`.
 5. Do not change combat stats or attack texture references as part of this icon work.
 
 ## Review checklist
 
-- Every one of the 14 weapon resources has a non-null, unique `weapon_icon` reference.
-- The 14 regions are exactly 16×16, transparent outside the weapon, and use the same black fill and white outline treatment.
+- Every one of the 12 weapon resources has a non-null, unique `weapon_icon` reference.
+- The 12 regions are exactly 16×16, transparent outside the weapon, and use the same black fill and white outline treatment.
 - Every weapon remains identifiable at native resolution; similar weapons differ by silhouette, not merely by small interior markings.
 - Training and runed versions have recognizably different details.
 - Icons remain legible on light and dark UI backgrounds.

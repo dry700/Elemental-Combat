@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://0fjribao1my8" path="res://scripts/resources/weapons/combo_step_data.gd" id="2"]
 [ext_resource type="Texture2D" uid="uid://te73vas8dbcf" path="res://assets/sprites/weapons/thuy_spear.png" id="3_xk7q5"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/icons/mau_icon.tres" id="bw_icon"]
 [sub_resource type="Resource" id="first"]
 script = ExtResource("2")
 style = 1
@@ -18,6 +19,7 @@ thrust_extend_distance = 20.0
 script = ExtResource("1")
 weapon_name = "Lance"
 weapon_texture = ExtResource("3_xk7q5")
+weapon_icon = ExtResource("bw_icon")
 weight = 2
 damage = 17.0
 perfect_condition = 10
