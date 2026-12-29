@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bracdq202ikas" path="res://scripts/resources/weapons/weapon_stats.gd" id="1"]
 [ext_resource type="Script" uid="uid://0fjribao1my8" path="res://scripts/resources/weapons/combo_step_data.gd" id="1_xutoc"]
-[ext_resource type="Texture2D" path="res://assets/sprites/weapons/dagger.png" id="2_veak4"]
+[ext_resource type="Texture2D" uid="uid://bqcfvr8k7feqk" path="res://assets/sprites/weapons/dagger.png" id="2_veak4"]
 
 [ext_resource type="Texture2D" path="res://assets/sprites/weapons/icons/training_dagger_icon.tres" id="bw_icon"]
 [sub_resource type="Resource" id="Resource_awgi0"]

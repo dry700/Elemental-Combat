@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyStats" format=3]
+[gd_resource type="Resource" script_class="EnemyStats" format=3 uid="uid://eg4vcnsfqjpq"]
 
 [ext_resource type="Script" uid="uid://dumwspw37ptk4" path="res://scenes/enemies/enemy_stats.gd" id="1"]
 
@@ -11,9 +11,7 @@ damage = 12.0
 max_health = 55.0
 knockback_strength = 150.0
 attack_cooldown = 1.4
-element = &"none"
 telegraph_duration = 0.4
 special_telegraph_duration = 0.85
 active_window = 0.16
-special_attack_every = 3
 qi_reward = 6.0
